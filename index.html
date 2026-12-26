@@ -126,7 +126,7 @@ function save(){
 }
 function header(){
   const d=(state.days||{})[day()]||{q:0,c:0,w:0};
-  $("today").textContent=`Bugün: ${d.q} soru, ${d.c} doğru, ${d.w} kelime tekrarı. Gün sonunda Takip sekmesine dakikanı yaz.`;
+  $("today").textContent=`Bugün: ${d.q} soru, ${d.c} doğru, ${d.w} kelime tekrarı. Süre için Bugün ekranındaki sayacı kullan.`;
 }
 try{const s=JSON.parse(localStorage.getItem("yds"));if(s)state=s}catch(_){}
 function localOnly(){$("sync").textContent="Bu görünümde kayıt yalnızca bu cihazda tutulur."}
@@ -355,6 +355,37 @@ function mistakes(){
   return w;
 }
 
+/* süre sayacı: başlangıç anı saklanır, ekran kapansa da süre kaybolmaz */
+const MAXMS=180*60000;
+let timer0=null;
+try{timer0=JSON.parse(localStorage.getItem("yds_timer"))}catch(_){}
+function keepTimer(){try{timer0?localStorage.setItem("yds_timer",JSON.stringify(timer0)):localStorage.removeItem("yds_timer")}catch(_){}}
+const elapsed=()=>timer0?Math.min(MAXMS,timer0.acc+(timer0.from?Date.now()-timer0.from:0)):0;
+function timerCard(){
+  const c=el("div",null,"card"),face=el("div",null,"word"),row=el("div",null,"row"),msg=el("div",null,"mut");
+  msg.style.textAlign="center";
+  let tick=null;
+  const paint=()=>{const t=Math.floor(elapsed()/1000),two=n=>String(n).padStart(2,"0");face.textContent=two(Math.floor(t/60))+":"+two(t%60)};
+  const draw=()=>{
+    paint();row.replaceChildren();clearInterval(tick);
+    if(!timer0){row.append(btn("▶ Başlat",()=>{timer0={d:day(),acc:0,from:Date.now()};keepTimer();msg.textContent="";draw()},"pri"));return}
+    if(timer0.from){
+      row.append(btn("⏸ Duraklat",()=>{timer0.acc=elapsed();timer0.from=0;keepTimer();draw()}));
+      tick=setInterval(()=>{c.isConnected?paint():clearInterval(tick)},1000);
+    }else row.append(btn("▶ Devam",()=>{timer0.from=Date.now();keepTimer();draw()},"pri"));
+    row.append(btn("⏹ Bitir ve kaydet",()=>{
+      const mins=Math.round(elapsed()/60000),key=timer0.d;
+      timer0=null;keepTimer();
+      if(!mins){msg.textContent="1 dakikadan kısa, kaydedilmedi.";draw();return}
+      const d=(state.days||{})[key]||{};
+      record({type:"t",d:key,m:(d.m||0)+mins,eq:d.eq||0,ec:d.ec||0});
+      show("Bugün");
+    },"pri"),btn("Sil",()=>{timer0=null;keepTimer();msg.textContent="Süre silindi.";draw()}));
+    if(elapsed()>=MAXMS)msg.textContent="Sayaç 180 dakikada durur. Unuttuysan Takip sekmesinden düzelt.";
+  };
+  draw();c.append(el("div","Çalışma sayacı","mut"),face,row,msg);return c;
+}
+
 /* günlük görev */
 const TOPICS=["Bağlaçlar","Zamanlar","Relative clause","If clause","Edilgen ve modals","Cloze test","Cümle tamamlama","Çeviri","Paragraf soruları","Deneme 1 + tekrar","Deneme 2 + tekrar","Deneme 3 + tekrar","Son tekrar"];
 function task(key){
@@ -377,14 +408,14 @@ function today(){
   const w=el("div"),k=day(),d=(state.days||{})[k]||{},p=planned(k),n=streak();
   const head=el("div",null,"card");
   head.append(el("div",`🔥 Seri: ${n} gün`,"word"),el("div",task(k),"mean"),el("div",`Planlanan süre: ${p} dk`,"mut"));
-  w.append(head);
+  w.append(head,timerCard());
   const list=el("div",null,"card");
   const goal=(text,done,target,tab)=>{const b=btn(`${done>=target?"✅":"⬜"} ${text}: ${Math.min(done,target)}/${target}`,()=>show(tab),"opt");list.append(b)};
   goal("Kelime tekrarı",d.w||0,p<=20?10:20,"Kelime");
   goal("Soru",(d.q||0)+(d.eq||0),Math.max(5,Math.round(p/3)),"Bağlaç");
   const wrong=wrongList().length;
   list.append(btn(`🔁 Bekleyen yanlış: ${wrong}`,()=>show("Yanlışlarım"),"opt"));
-  goal("Çalışma dakikası (bitince yaz)",d.m||0,p,"Takip");
+  goal("Çalışma dakikası (sayaçla)",d.m||0,p,"Takip");
   const z=weakest();
   if(z)list.append(btn(`🎯 Zayıf konun: ${z.name} (${z.why}). Ek soru çöz`,()=>show(z.name==="Okuma"?"Okuma":z.name==="Dinleme"?"Dinleme":wrongList().some(a=>category(a.q[0])===z.name)?"Yanlışlarım":"Bağlaç"),"opt"));
   w.append(list,el("p","Yorgunsan sadece kelime yap: seri bozulmasın.","mut"));
