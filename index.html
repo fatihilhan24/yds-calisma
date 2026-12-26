@@ -109,7 +109,7 @@ function applyEv(s,e){
   s.days=s.days||{};s.words=s.words||{};
   const d=s.days[e.d]=s.days[e.d]||{q:0,c:0,w:0};
   if(e.type==="t"){d.m=e.m;d.eq=e.eq;d.ec=e.ec}
-  else if(e.type==="q"){d.q++;if(e.ok)d.c++}
+  else if(e.type==="q"){d.q++;if(e.ok)d.c++;if(e.key){s.wrong=s.wrong||{};s.wrong[e.key]=!e.ok}}
   else{d.w++;const w=s.words[e.word]||{box:0};const box=e.ok?Math.min(w.box+1,4):0;
     const next=new Date();next.setDate(next.getDate()+[0,1,3,7,14][box]);s.words[e.word]={box,due:day(next)}}
 }
@@ -161,7 +161,7 @@ function question(q){
       c.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.textContent===right)x.classList.add("ok")});
       if(o!==right)b.classList.add("no");
       out.append(el("div",(o===right?"Doğru. ":"Yanlış. ")+exp,"exp"));
-      record({type:"q",ok:o===right});
+      record({type:"q",ok:o===right,key:text});
     },"opt");
     c.append(b)});
   c.append(out);return c;
@@ -251,11 +251,78 @@ function track(){
       state=x;dirty=true;save();header();fill();draw();info.textContent="Geri yüklendi."}catch(_){info.textContent="Bu metin geçerli bir yedek değil."}}),info);
   fill();draw();w.append(form,list,backup);return w;
 }
-const TABS=[["Takip",track],["Kelime",words],["Okuma",reading],["Dinleme",listening],["Bağlaç",grammar],["Kaynaklar",sources]];
-TABS.forEach(([name,fn],i)=>{
-  const b=btn(name,()=>{stop();[...$("nav").children].forEach(x=>x.setAttribute("aria-selected",x===b));$("view").replaceChildren(fn())});
-  b.setAttribute("aria-selected",name==="Kelime");$("nav").append(b)});
-$("view").append(words());header();
+/* önceki çalışmalarda yanlış yapılan sorular */
+const SEED=[
+["The flight was cancelled ---- the dense fog.","due to","although","because","despite","Ardından isim + sebep → due to."],
+["---- its high cost, many firms have adopted the system.","Despite","Although","Because of","Unless","Ardından isim + zıtlık → despite."],
+["Users will not trust the platform ---- their data is protected.","unless","if","because","so","unless = -medikçe."],
+["The servers were outdated; ----, the company decided to replace them.","therefore","nevertheless","however","otherwise","Sonuç → therefore."],
+["Some employees prefer working from home, ---- others find the office more productive.","whereas","so that","unless","because of","İki grubu karşılaştırıyor."],
+["The team encrypted the files ---- no one could read them without permission.","so that","despite","although","due to","Amaç → so that."],
+["The firm ---- three new branches since 2020.","has opened","opened","had opened","will open","since 2020 → present perfect."],
+["When the hackers attacked, the IT staff ---- a routine update.","were performing","have performed","will perform","perform","O sırada sürüyordu → past continuous."],
+["The manager, ---- team designed the app, received an award.","whose","who","which","whom","Takım yöneticiye ait → whose."],
+["If the company had invested in security, it ---- the data.","would not have lost","will not lose","does not lose","had not lost","If + had V3 → would have V3."]];
+
+/* yanlışlarım */
+function wrongList(){
+  const all=[...SEED.map(q=>({q})),...GRAM.map(q=>({q})),
+    ...READ.flatMap(p=>p.q.map(q=>({q,text:p.x}))),...LISTEN.flatMap(p=>p.q.map(q=>({q,audio:p.x})))];
+  const w=state.wrong||{},seed=new Set(SEED.map(q=>q[0]));
+  return all.filter(a=>w[a.q[0]]??seed.has(a.q[0]));
+}
+function mistakes(){
+  const w=el("div"),list=wrongList();
+  w.append(el("p",list.length?`${list.length} soru bekliyor. Doğru yaptığın soru listeden çıkar.`:"Bekleyen yanlışın yok.","mut"),
+    btn("Listeyi yenile",()=>show("Yanlışlarım")));
+  list.forEach(a=>{
+    if(a.text)w.append(el("div",a.text,"card"));
+    if(a.audio){const msg=el("div",null,"mut"),r=el("div",null,"row");r.append(btn("▶ Dinle",()=>speak(a.audio,0.9,msg)),btn("■ Durdur",()=>{stop();msg.textContent=""}));w.append(r,msg)}
+    w.append(question(a.q));
+  });
+  return w;
+}
+
+/* günlük görev */
+const TOPICS=["Bağlaçlar","Zamanlar","Relative clause","If clause","Edilgen ve modals","Cloze test","Cümle tamamlama","Çeviri","Paragraf soruları","Deneme 1 + tekrar","Deneme 2 + tekrar","Deneme 3 + tekrar","Son tekrar"];
+function task(key){
+  if(key<"2026-12-28")return "Başlangıç: kelime ve bağlaç tekrarı";
+  if(key>"2027-03-28")return "Tekrar: kelime ve yanlışlar";
+  if(key==="2027-03-28")return "SINAV GÜNÜ. Başarılar!";
+  if(key==="2027-01-31")return "Tam deneme (80 soru, 180 dk)";
+  const d=new Date(key+"T12:00:00"),topic=TOPICS[Math.floor(Math.round((d-new Date("2026-12-28T12:00:00"))/864e5)/7)];
+  return ["Okuma + çeviri","Konu: "+topic+" + 15 soru","Kelime + 2-3 okuma parçası","Kelime + 1 dinleme","Soru: "+topic,"Haftanın yanlışları + kelime","Karışık 40 soru + yanlış analizi"][d.getDay()]
+    .replace("Okuma + çeviri",key>="2027-03-01"?"Tam deneme (80 soru, 180 dk)":"Okuma + çeviri");
+}
+function streak(){
+  const active=k=>{const d=(state.days||{})[k];return !!d&&((d.q||0)+(d.w||0)+(d.m||0)+(d.eq||0))>0};
+  const t=new Date();t.setHours(12,0,0,0);
+  if(!active(day(t)))t.setDate(t.getDate()-1);
+  let n=0;while(active(day(t))){n++;t.setDate(t.getDate()-1)}
+  return n;
+}
+function today(){
+  const w=el("div"),k=day(),d=(state.days||{})[k]||{},p=planned(k),n=streak();
+  const head=el("div",null,"card");
+  head.append(el("div",`🔥 Seri: ${n} gün`,"word"),el("div",task(k),"mean"),el("div",`Planlanan süre: ${p} dk`,"mut"));
+  w.append(head);
+  const list=el("div",null,"card");
+  const goal=(text,done,target,tab)=>{const b=btn(`${done>=target?"✅":"⬜"} ${text}: ${Math.min(done,target)}/${target}`,()=>show(tab),"opt");list.append(b)};
+  goal("Kelime tekrarı",d.w||0,p<=20?10:20,"Kelime");
+  goal("Soru",(d.q||0)+(d.eq||0),Math.max(5,Math.round(p/3)),"Bağlaç");
+  const wrong=wrongList().length;
+  list.append(btn(`🔁 Bekleyen yanlış: ${wrong}`,()=>show("Yanlışlarım"),"opt"));
+  goal("Çalışma dakikası (bitince yaz)",d.m||0,p,"Takip");
+  w.append(list,el("p","Yorgunsan sadece kelime yap: seri bozulmasın.","mut"));
+  return w;
+}
+const TABS=[["Bugün",today],["Yanlışlarım",mistakes],["Takip",track],["Kelime",words],["Okuma",reading],["Dinleme",listening],["Bağlaç",grammar],["Kaynaklar",sources]];
+function show(name){
+  stop();[...$("nav").children].forEach(x=>x.setAttribute("aria-selected",x.textContent===name));
+  $("view").replaceChildren(TABS.find(t=>t[0]===name)[1]());window.scrollTo(0,0);
+}
+TABS.forEach(([name])=>$("nav").append(btn(name,()=>show(name))));
+show("Bugün");header();
 </script>
 </body>
 </html>
