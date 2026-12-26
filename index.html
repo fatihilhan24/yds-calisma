@@ -103,6 +103,8 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.te
 const btn=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.onclick=fn;return b};
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 
+const order=a=>a.every(x=>/^[IV]+$/.test(x))?["I","II","III","IV","V"]:shuffle(a);
+
 /* kayıt */
 let state={days:{},words:{}},db=null,loaded=false,pending=[],timer=null,dirty=false;
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -159,7 +161,7 @@ function question(q){
   const [text,right,...rest]=q,exp=rest.pop();
   const c=el("div",null,"card");c.append(el("p",text));
   const out=el("div");
-  shuffle([right,...rest]).forEach(o=>{
+  order([right,...rest]).forEach(o=>{
     const b=btn(o,()=>{
       c.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.textContent===right)x.classList.add("ok")});
       if(o!==right)b.classList.add("no");
@@ -252,7 +254,7 @@ function track(){
       navigator.clipboard?navigator.clipboard.writeText(box.value).then(()=>info.textContent="Kopyalandı.",fail):fail()}),
     btn("Yedeği geri yükle",()=>{try{const x=JSON.parse(box.value);if(!x||typeof x.days!=="object"||typeof x.words!=="object")throw 0;
       state=x;dirty=true;save();header();fill();draw();info.textContent="Geri yüklendi."}catch(_){info.textContent="Bu metin geçerli bir yedek değil."}}),info);
-  fill();draw();w.append(form,list,connectCard(),backup);return w;
+  fill();draw();w.append(form,chart(),list,connectCard(),backup);return w;
 }
 /* önceki çalışmalarda yanlış yapılan sorular */
 const SEED=[
@@ -326,6 +328,7 @@ function category(text){
   const i=SEED.findIndex(q=>q[0]===text);
   if(i>=0)return ["Bağlaçlar","Bağlaçlar","Bağlaçlar","Bağlaçlar","Bağlaçlar","Bağlaçlar","Zamanlar","Zamanlar","Relative clause","If clause"][i];
   if(GRAM.some(q=>q[0]===text))return "Bağlaçlar";
+  const t=TYPES.find(a=>a.q[0]===text);if(t)return t.cat;
   return READ.some(p=>p.q.some(q=>q[0]===text))?"Okuma":"Dinleme";
 }
 function weakest(){
@@ -336,9 +339,125 @@ function weakest(){
   return top?{name:top[0],why:`${top[1]} bekleyen yanlış`}:null;
 }
 
+/* YDS soru tipleri: [soru, doğru, 4 yanlış, açıklama] */
+const CLOZE1="Online learning has become (1)---- popular in recent years. It allows people to study at their own pace, (2)---- it also requires a great deal of self-discipline. Students who plan their time carefully are more likely to (3)---- their goals.";
+const CLOZE2="Cities around the world are looking for ways to reduce traffic. Some have invested (1)---- public transport, while others charge drivers who enter the centre. (2)---- these measures are not always welcomed at first, many residents later support them (3)---- the air becomes cleaner.";
+const TYPES=[
+...[["Cloze A, boşluk (1)","increasingly","hardly","rarely","barely","nowhere","increasingly popular = giderek popüler."],
+["Cloze A, boşluk (2)","but","because","unless","so that","as if","Avantaj, ardından zıt yön → but."],
+["Cloze A, boşluk (3)","achieve","prevent","cancel","refuse","lose","achieve a goal = hedefe ulaşmak."]].map(q=>({cat:"Cloze",text:CLOZE1,q})),
+...[["Cloze B, boşluk (1)","in","at","for","with","from","invest in = -e yatırım yapmak."],
+["Cloze B, boşluk (2)","Although","Despite","Because of","Unless","Therefore","Ardından cümle + zıtlık → Although."],
+["Cloze B, boşluk (3)","as","despite","unless","whereas","than","as = -dikçe, -ince."]].map(q=>({cat:"Cloze",text:CLOZE2,q})),
+...[["Although the company spent a lot on advertising, ----.","sales did not increase as expected","it wanted to attract customers","advertising is a type of communication","its products had been advertised widely","so the managers were satisfied","Although zıtlık ister: çok harcadı ama satış artmadı."],
+["If patients do not take the medicine regularly, ----.","the treatment may not work","the doctor had prescribed it","they would have recovered","medicines were discovered long ago","the treatment worked very well","If + geniş zaman → may/will."],
+["---- because the roads were covered with ice.","Several schools remained closed","The weather will be sunny","Drivers enjoy travelling","Ice melts at zero degrees","Nobody had any difficulty","Sebep buzlu yollar → okullar kapalı kaldı."],
+["By the time the ambulance arrived, ----.","the man had already regained consciousness","the man will need help","ambulances are very fast","he is waiting outside","the doctors have been calling","By the time + V2 → had V3."],
+["Unlike traditional libraries, digital libraries ----.","can be accessed at any time of day","also keep books on shelves as they do","were built of stone","require readers to visit in person","close at the same hours","Unlike = -in aksine; fark anlatan seçenek."],
+["Scientists cannot be certain about the results ----.","until the experiment has been repeated","so that they published them","despite the experiment","because of they tested it","whereas the laboratory","until = -e kadar."]].map(q=>({cat:"Cümle tamamlama",q})),
+...[["Çeviri: The more people use the system, the more data it collects.","İnsanlar sistemi ne kadar çok kullanırsa sistem o kadar çok veri toplar.","Sistemi kullanan çoğu kişi çok veri toplar.","Sistem daha çok veri topladığı için insanlar onu kullanır.","İnsanlar veri toplamak için sistemi daha çok kullanmalıdır.","Sistem, insanlardan daha çok veri toplar.","the more …, the more … = ne kadar …, o kadar …"],
+["Çeviri: Few employees were aware of the new security rules.","Yeni güvenlik kurallarından haberdar olan çalışan azdı.","Birkaç çalışan yeni güvenlik kurallarını hazırladı.","Çalışanların hepsi yeni güvenlik kurallarını biliyordu.","Yeni güvenlik kuralları çalışanları azalttı.","Az sayıda güvenlik kuralı çalışanlara duyuruldu.","few = çok az (olumsuz anlam)."],
+["Çeviri: Teknoloji hızla gelişse de bazı sorunlar çözülmeden kalıyor.","Although technology is developing rapidly, some problems remain unsolved.","Because technology develops rapidly, some problems are solved.","Technology develops rapidly so that problems remain unsolved.","Unless technology develops rapidly, problems will remain.","Some problems have rapidly developed despite technology.","-se de = although; çözülmeden kalmak = remain unsolved."],
+["Çeviri: Araştırmacıların bu verileri yayımlamadan önce doğrulaması gerekir.","Researchers need to verify these data before publishing them.","Researchers published these data before verifying them.","These data must be published before researchers verify them.","Researchers need these data to verify their publication.","Before researchers verify, the data need publishing.","yayımlamadan önce = before publishing."]].map(q=>({cat:"Çeviri",q})),
+...[["Anlamı bozan cümle: (I) Bees play a vital role in agriculture. (II) They pollinate many of the crops we eat. (III) Honey has a sweet taste. (IV) Recently, their numbers have fallen in many regions. (V) This decline worries farmers.","III","I","II","IV","V","Konu arıların tarımdaki rolü; balın tadı konu dışı."],
+["Anlamı bozan cümle: (I) Regular exercise benefits both body and mind. (II) It lowers the risk of heart disease. (III) It can also improve mood. (IV) Sports shoes are sold in many colours. (V) Even a short daily walk makes a difference.","IV","I","II","III","V","Konu egzersizin faydası; ayakkabı renkleri konu dışı."],
+["Anlamı bozan cümle: (I) Cybercrime is growing around the world. (II) The first computers filled entire rooms. (III) Attackers often send fake e-mails to steal passwords. (IV) Small firms are frequent targets. (V) Staff training can reduce this risk.","II","I","III","IV","V","Konu siber suç; ilk bilgisayarların boyutu konu dışı."],
+["Anlamı bozan cümle: (I) Many languages are in danger of disappearing. (II) Young people in some communities no longer speak them. (III) When a language dies, valuable knowledge may be lost. (IV) Some researchers are therefore recording the last speakers. (V) Learning mathematics requires patience.","V","I","II","III","IV","Konu yok olan diller; matematik konu dışı."]].map(q=>({cat:"Anlamı bozan cümle",q}))];
+
+function card(a){
+  const w=el("div");
+  if(a.text)w.append(el("div",a.text,"card"));
+  w.append(question(a.q));return w;
+}
+function types(){
+  const names=[...new Set(TYPES.map(a=>a.cat))];
+  return picker(names.map(t=>({t})),(p,body)=>{
+    let last="";
+    TYPES.filter(a=>a.cat===p.t).forEach(a=>{
+      if(a.text&&a.text!==last){last=a.text;body.append(el("div",a.text,"card"))}
+      body.append(question(a.q));
+    });
+  });
+}
+
+/* süreli mini deneme */
+const EXAM_N=20,EXAM_MS=25*60000;
+let exam=null;
+function examPool(){return [...TYPES,...GRAM.map(q=>({q})),...READ.flatMap(p=>p.q.map(q=>({q,text:p.x})))]}
+function startExam(){
+  exam={end:Date.now()+EXAM_MS,done:false,items:shuffle(examPool()).slice(0,EXAM_N).map(a=>{const [text,right,...rest]=a.q;rest.pop();return {a,pick:null,opts:order([right,...rest])}})};
+}
+function finishExam(){
+  if(!exam||exam.done)return;
+  exam.done=true;
+  exam.items.forEach(it=>{if(it.pick!==null)record({type:"q",ok:it.pick===it.a.q[1],key:it.a.q[0],cat:category(it.a.q[0])})});
+}
+function mock(){
+  const w=el("div");
+  if(!exam){
+    const c=el("div",null,"card");
+    c.append(el("p",`${EXAM_N} soru, ${EXAM_MS/60000} dakika. Cevaplar sonunda gösterilir. Sayfayı yenilersen deneme sıfırlanır.`),btn("Denemeyi başlat",()=>{startExam();show("Deneme")},"pri"));
+    w.append(c);return w;
+  }
+  const clock=el("div",null,"word");
+  if(!exam.done){
+    const paint=()=>{const t=Math.max(0,Math.ceil((exam.end-Date.now())/1000));clock.textContent=Math.floor(t/60)+":"+String(t%60).padStart(2,"0");return t};
+    paint();
+    const tick=setInterval(()=>{if(!exam||exam.done||!w.isConnected){clearInterval(tick);return}if(!paint()){finishExam();show("Deneme")}},1000);
+    w.append(clock);
+  }else{
+    const ok=exam.items.filter(it=>it.pick===it.a.q[1]).length,empty=exam.items.filter(it=>it.pick===null).length;
+    const c=el("div",null,"card");
+    c.append(el("div",`${ok}/${exam.items.length}`,"word"),el("div",`Tahmini düzey: 100 üzerinden ${Math.round(ok/exam.items.length*100)} · boş ${empty}. Kısa denemedir, gerçek YDS puanı değildir.`,"mut"),btn("Yeni deneme",()=>{startExam();show("Deneme")},"pri"));
+    w.append(c);
+  }
+  exam.items.forEach((it,n)=>{
+    const c=el("div",null,"card"),right=it.a.q[1];
+    if(it.a.text)c.append(el("p",it.a.text,"mut"));
+    c.append(el("p",(n+1)+". "+it.a.q[0]));
+    it.opts.forEach(o=>{
+      const b=btn(o,()=>{it.pick=o;c.querySelectorAll(".opt").forEach(x=>x.setAttribute("aria-selected",x===b))},"opt");
+      b.setAttribute("aria-selected",it.pick===o);
+      if(exam.done){b.disabled=true;b.setAttribute("aria-selected",false);if(o===right)b.classList.add("ok");else if(o===it.pick)b.classList.add("no")}
+      c.append(b);
+    });
+    if(exam.done)c.append(el("div",it.a.q[it.a.q.length-1],"exp"));
+    w.append(c);
+  });
+  if(!exam.done)w.append(btn("Denemeyi bitir",()=>{finishExam();show("Deneme")},"pri"));
+  return w;
+}
+
+/* haftalık grafik */
+function chart(){
+  const c=el("div",null,"card");c.append(el("strong","Son 7 gün (dakika)"));
+  const rows=[...Array(7)].map((_,i)=>{const t=new Date();t.setHours(12,0,0,0);t.setDate(t.getDate()-6+i);const k=day(t);return [k,(state.days||{})[k]||{}]});
+  const max=Math.max(60,...rows.map(([,d])=>d.m||0));
+  rows.forEach(([k,d])=>{
+    const r=el("div");r.style.cssText="display:flex;align-items:center;gap:8px;margin:4px 0";
+    const track=el("div"),bar=el("div");track.style.cssText="flex:1";
+    bar.style.cssText=`height:14px;border-radius:4px;background:var(--acc);width:${(d.m||0)/max*100}%`;track.append(bar);
+    const a=el("span",k.slice(8)+"."+k.slice(5,7),"mut"),b=el("span",`${d.m||0} dk · ${(d.q||0)+(d.eq||0)} soru`,"mut");
+    a.style.width="44px";b.style.width="110px";r.append(a,track,b);c.append(r);
+  });
+  return c;
+}
+
+/* konu anlatımı */
+const LESSONS=[
+["Bağlaçlar",["Önce boşluktan sonrasına bak: cümle mi, isim mi?","Cümle alır: although, because, unless, whereas, so that","İsim alır: despite, because of, due to","İki cümle arası: however, therefore, moreover, nevertheless, otherwise"]],
+["Zamanlar",["yesterday, ago, in 2010 → V2","since, for, so far, yet → have/has V3","when/while + yarıda kalan eylem → was/were V-ing","By the time + V2 → had V3","By 2030 → will have V3"]],
+["Relative clause",["İnsan: who / whom. Nesne: which","whose + isim: sahiplik (the manager whose team …)","where: yer. when: zaman","Virgülden sonra that kullanılmaz"]],
+["If clause",["If + geniş zaman → will / may","If + V2 → would V1","If + had V3 → would have V3","Devrik: Had we known = If we had known","unless = if … not"]],
+["Edilgen",["be + V3: The data are stored.","Geçmiş: was/were V3","Perfect: has been V3","Modal: must be V3"]],
+["Devrik yapılar",["Not until X did … : ancak X'te","Hardly had … when … : -er -mez","Not only did … but also … : sadece … değil"]]];
+function lessons(){
+  return picker(LESSONS.map(([t,l])=>({t,l})),(p,body)=>{const c=el("div",null,"card");p.l.forEach(x=>c.append(el("p",x)));body.append(c)});
+}
+
 /* yanlışlarım */
 function wrongList(){
-  const all=[...SEED.map(q=>({q})),...GRAM.map(q=>({q})),
+  const all=[...SEED.map(q=>({q})),...GRAM.map(q=>({q})),...TYPES,
     ...READ.flatMap(p=>p.q.map(q=>({q,text:p.x}))),...LISTEN.flatMap(p=>p.q.map(q=>({q,audio:p.x})))];
   const w=state.wrong||{},seed=new Set(SEED.map(q=>q[0]));
   return all.filter(a=>w[a.q[0]]??seed.has(a.q[0]));
@@ -417,11 +536,11 @@ function today(){
   list.append(btn(`🔁 Bekleyen yanlış: ${wrong}`,()=>show("Yanlışlarım"),"opt"));
   goal("Çalışma dakikası (sayaçla)",d.m||0,p,"Takip");
   const z=weakest();
-  if(z)list.append(btn(`🎯 Zayıf konun: ${z.name} (${z.why}). Ek soru çöz`,()=>show(z.name==="Okuma"?"Okuma":z.name==="Dinleme"?"Dinleme":wrongList().some(a=>category(a.q[0])===z.name)?"Yanlışlarım":"Bağlaç"),"opt"));
+  if(z)list.append(btn(`🎯 Zayıf konun: ${z.name} (${z.why}). Ek soru çöz`,()=>show(z.name==="Okuma"?"Okuma":z.name==="Dinleme"?"Dinleme":wrongList().some(a=>category(a.q[0])===z.name)?"Yanlışlarım":TYPES.some(a=>a.cat===z.name)?"YDS soru":"Bağlaç"),"opt"));
   w.append(list,el("p","Yorgunsan sadece kelime yap: seri bozulmasın.","mut"));
   return w;
 }
-const TABS=[["Bugün",today],["Yanlışlarım",mistakes],["Takip",track],["Kelime",words],["Okuma",reading],["Dinleme",listening],["Bağlaç",grammar],["Kaynaklar",sources]];
+const TABS=[["Bugün",today],["Yanlışlarım",mistakes],["Takip",track],["Kelime",words],["Okuma",reading],["Dinleme",listening],["Bağlaç",grammar],["YDS soru",types],["Deneme",mock],["Konu",lessons],["Kaynaklar",sources]];
 function show(name){
   stop();[...$("nav").children].forEach(x=>x.setAttribute("aria-selected",x.textContent===name));
   $("view").replaceChildren(TABS.find(t=>t[0]===name)[1]());window.scrollTo(0,0);
