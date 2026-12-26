@@ -40,6 +40,7 @@ select{font:inherit;padding:8px;border-radius:8px;background:var(--card);color:v
 <main>
 <h1>YDS çalışma odası</h1>
 <div class="today" id="today"></div>
+<div class="today" id="gh"></div>
 <div class="today" id="sync">Kayıtlar yükleniyor…</div>
 <nav id="nav"></nav>
 <section id="view"></section>
@@ -109,13 +110,15 @@ function applyEv(s,e){
   s.days=s.days||{};s.words=s.words||{};
   const d=s.days[e.d]=s.days[e.d]||{q:0,c:0,w:0};
   if(e.type==="t"){d.m=e.m;d.eq=e.eq;d.ec=e.ec}
-  else if(e.type==="q"){d.q++;if(e.ok)d.c++;if(e.key){s.wrong=s.wrong||{};s.wrong[e.key]=!e.ok}}
+  else if(e.type==="q"){d.q++;if(e.ok)d.c++;if(e.key){s.wrong=s.wrong||{};s.wrong[e.key]=!e.ok}
+    if(e.cat){s.cat=s.cat||{};const k=s.cat[e.cat]=s.cat[e.cat]||{q:0,c:0};k.q++;if(e.ok)k.c++}}
   else{d.w++;const w=s.words[e.word]||{box:0};const box=e.ok?Math.min(w.box+1,4):0;
     const next=new Date();next.setDate(next.getDate()+[0,1,3,7,14][box]);s.words[e.word]={box,due:day(next)}}
 }
-function record(e){e.d=e.d||day();applyEv(state,e);if(!loaded)pending.push(e);dirty=true;header();save()}
+function record(e){e.d=e.d||day();applyEv(state,e);state.ts=Date.now();if(!loaded)pending.push(e);dirty=true;header();save()}
 function save(){
   try{localStorage.setItem("yds",JSON.stringify(state))}catch(_){}
+  queuePush();
   if(!db||!loaded)return;
   clearTimeout(timer);timer=setTimeout(async()=>{
     try{await db.doc("state/progress").set(clone(state));dirty=false;$("sync").textContent="Kaydedildi (telefon ve PC ortak)."}
@@ -161,7 +164,7 @@ function question(q){
       c.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.textContent===right)x.classList.add("ok")});
       if(o!==right)b.classList.add("no");
       out.append(el("div",(o===right?"Doğru. ":"Yanlış. ")+exp,"exp"));
-      record({type:"q",ok:o===right,key:text});
+      record({type:"q",ok:o===right,key:text,cat:category(text)});
     },"opt");
     c.append(b)});
   c.append(out);return c;
@@ -249,7 +252,7 @@ function track(){
       navigator.clipboard?navigator.clipboard.writeText(box.value).then(()=>info.textContent="Kopyalandı.",fail):fail()}),
     btn("Yedeği geri yükle",()=>{try{const x=JSON.parse(box.value);if(!x||typeof x.days!=="object"||typeof x.words!=="object")throw 0;
       state=x;dirty=true;save();header();fill();draw();info.textContent="Geri yüklendi."}catch(_){info.textContent="Bu metin geçerli bir yedek değil."}}),info);
-  fill();draw();w.append(form,list,backup);return w;
+  fill();draw();w.append(form,list,connectCard(),backup);return w;
 }
 /* önceki çalışmalarda yanlış yapılan sorular */
 const SEED=[
@@ -263,6 +266,75 @@ const SEED=[
 ["When the hackers attacked, the IT staff ---- a routine update.","were performing","have performed","will perform","perform","O sırada sürüyordu → past continuous."],
 ["The manager, ---- team designed the app, received an award.","whose","who","which","whom","Takım yöneticiye ait → whose."],
 ["If the company had invested in security, it ---- the data.","would not have lost","will not lose","does not lose","had not lost","If + had V3 → would have V3."]];
+
+/* GitHub'a otomatik kayıt. Anahtar yalnızca bu cihazda durur, kayda ve yedeğe girmez. */
+const REPO="fatihilhan24/yds-kayit",API="https://api.github.com/repos/"+REPO+"/contents/progress.json";
+let token="",sha=null,pushTimer=null,syncing=false,again=false,ready=false,sent="";
+try{token=localStorage.getItem("yds_token")||""}catch(_){}
+const b64=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+const unb64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+function syncText(t){$("gh").textContent=t}
+const gh=(opt={})=>fetch(API,{cache:"no-store",...opt,headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json"}});
+function merge(a,b){
+  const [old,neu]=(a.ts||0)<=(b.ts||0)?[a,b]:[b,a],out={ts:neu.ts||0};
+  for(const f of ["days","words","wrong","cat"])out[f]={...(old[f]||{}),...(neu[f]||{})};
+  return out;
+}
+async function pull(){
+  const r=await gh();
+  if(r.status===404){sha=null;return}
+  if(!r.ok)throw r.status;
+  const j=await r.json();sha=j.sha;state=merge(JSON.parse(unb64(j.content)),state);
+  try{localStorage.setItem("yds",JSON.stringify(state))}catch(_){}
+}
+async function sync(){
+  if(!token)return;
+  if(syncing){again=true;return}
+  syncing=true;again=false;
+  try{
+    if(!ready){await pull();ready=true;header()}
+    for(let i=0;JSON.stringify(state)!==sent;i++){
+      const body=JSON.stringify(state);
+      const r=await gh({method:"PUT",body:JSON.stringify({message:"kayıt "+day(),content:b64(body),...(sha?{sha}:{})})});
+      if(r.ok){sha=(await r.json()).content.sha;sent=body;break}
+      if(i||(r.status!==409&&r.status!==422))throw r.status;
+      await pull();
+    }
+    syncText("✅ Kayıt GitHub'a gönderildi: "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}));
+  }catch(x){
+    syncText(x===401?"⚠️ Anahtar geçersiz veya süresi dolmuş.":x===403||x===404?"⚠️ Depoya erişilemiyor. Depo adı ve anahtar iznini kontrol et.":"⚠️ Gönderilemedi; internet gelince tekrar denenecek.");
+  }
+  syncing=false;if(again)sync();
+}
+function queuePush(){if(!token)return;clearTimeout(pushTimer);pushTimer=setTimeout(sync,4000)}
+addEventListener("online",sync);
+addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){clearTimeout(pushTimer);sync()}});
+function connectCard(){
+  const c=el("div",null,"card"),l=el("label","Erişim anahtarı"),i=el("input"),msg=el("div",null,"mut");
+  i.type="password";i.autocomplete="off";l.append(i);
+  msg.textContent=token?"Bu cihaz bağlı.":"Bağlı değil.";
+  c.append(el("strong","Otomatik kayıt"),el("p","Anahtarı yalnızca buraya yapıştır; kimseye gönderme.","mut"),l,
+    btn("Bağlan",async()=>{const v=i.value.trim();if(!v){msg.textContent="Anahtarı yapıştır.";return}
+      token=v;ready=false;sha=null;sent="";i.value="";try{localStorage.setItem("yds_token",v)}catch(_){}
+      msg.textContent="Deneniyor…";await sync();msg.textContent=$("gh").textContent},"pri"),
+    btn("Bağlantıyı kaldır",()=>{token="";clearTimeout(pushTimer);try{localStorage.removeItem("yds_token")}catch(_){}msg.textContent="Bağlı değil.";syncText("")}),msg);
+  return c;
+}
+
+/* konu takibi */
+function category(text){
+  const i=SEED.findIndex(q=>q[0]===text);
+  if(i>=0)return ["Bağlaçlar","Bağlaçlar","Bağlaçlar","Bağlaçlar","Bağlaçlar","Bağlaçlar","Zamanlar","Zamanlar","Relative clause","If clause"][i];
+  if(GRAM.some(q=>q[0]===text))return "Bağlaçlar";
+  return READ.some(p=>p.q.some(q=>q[0]===text))?"Okuma":"Dinleme";
+}
+function weakest(){
+  const rate=Object.entries(state.cat||{}).filter(([,v])=>v.q>=5).map(([k,v])=>[k,v.c/v.q]).sort((a,b)=>a[1]-b[1])[0];
+  if(rate&&rate[1]<0.8)return {name:rate[0],why:`başarı %${Math.round(rate[1]*100)}`};
+  const n={};wrongList().forEach(a=>{const c=category(a.q[0]);n[c]=(n[c]||0)+1});
+  const top=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];
+  return top?{name:top[0],why:`${top[1]} bekleyen yanlış`}:null;
+}
 
 /* yanlışlarım */
 function wrongList(){
@@ -313,6 +385,8 @@ function today(){
   const wrong=wrongList().length;
   list.append(btn(`🔁 Bekleyen yanlış: ${wrong}`,()=>show("Yanlışlarım"),"opt"));
   goal("Çalışma dakikası (bitince yaz)",d.m||0,p,"Takip");
+  const z=weakest();
+  if(z)list.append(btn(`🎯 Zayıf konun: ${z.name} (${z.why}). Ek soru çöz`,()=>show(z.name==="Okuma"?"Okuma":z.name==="Dinleme"?"Dinleme":wrongList().some(a=>category(a.q[0])===z.name)?"Yanlışlarım":"Bağlaç"),"opt"));
   w.append(list,el("p","Yorgunsan sadece kelime yap: seri bozulmasın.","mut"));
   return w;
 }
@@ -323,6 +397,7 @@ function show(name){
 }
 TABS.forEach(([name])=>$("nav").append(btn(name,()=>show(name))));
 show("Bugün");header();
+if(token)sync().then(()=>show("Bugün"));
 </script>
 </body>
 </html>
