@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YDS çalışma odası</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-title" content="YDS">
+<meta name="claude:search" content="YDS ve İngilizce çalışma uygulaması. Aralıklı tekrarlı kelime kartları, okuma parçaları, sesli dinleme alıştırmaları ve bağlaç soruları içerir. Telefonda ve bilgisayarda çalışır, günlük soru sayısını gösterir.">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d2330;--mut:#667085;--line:#e2e0d8;--acc:#2f5bd3;--ok:#1c7c4a;--no:#b3372f}
+@media (prefers-color-scheme:dark){:root{--bg:#14161b;--card:#1e2129;--ink:#e9eaee;--mut:#9aa1ad;--line:#333846;--acc:#8aa8ff;--ok:#5fd095;--no:#ff8b82}}
+:root[data-theme=dark]{--bg:#14161b;--card:#1e2129;--ink:#e9eaee;--mut:#9aa1ad;--line:#333846;--acc:#8aa8ff;--ok:#5fd095;--no:#ff8b82}
+:root[data-theme=light]{--bg:#f6f5f1;--card:#fff;--ink:#1d2330;--mut:#667085;--line:#e2e0d8;--acc:#2f5bd3;--ok:#1c7c4a;--no:#b3372f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;padding:14px 14px 60px}
+h1{font-size:1.3rem;margin:4px 0}
+.today{color:var(--mut);font-size:.9rem}
+nav{display:flex;gap:6px;margin:12px 0;flex-wrap:wrap}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer}
+button[aria-selected=true],button.pri{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+button:disabled{cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:10px 0}
+.opt{display:block;width:100%;text-align:left;margin:6px 0}
+.opt.ok{border:2px solid var(--ok);color:var(--ok)}
+.opt.no{border:2px solid var(--no);color:var(--no)}
+.word{font-size:2rem;text-align:center;margin:20px 0 4px}
+.mean{text-align:center;font-size:1.2rem;min-height:1.6em;color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.mut{color:var(--mut);font-size:.9rem}
+.exp{border-left:3px solid var(--acc);padding-left:10px;margin:8px 0}
+a{color:var(--acc)}
+label{display:block;margin:8px 0}
+input,textarea{display:block;width:100%;font:inherit;padding:8px;border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+select{font:inherit;padding:8px;border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main>
+<h1>YDS çalışma odası</h1>
+<div class="today" id="today"></div>
+<div class="today" id="sync">Kayıtlar yükleniyor…</div>
+<nav id="nav"></nav>
+<section id="view"></section>
+</main>
+<script>
+const WORDS=`satisfactory=tatmin edici|reluctant=isteksiz|largely=büyük ölçüde|approve=onaylamak|urgent=acil|measure=önlem|heavily=yoğun biçimde|cancel=iptal etmek|dense=yoğun, sık|adopt=benimsemek|expensive=pahalı|protect=korumak|outdated=eskimiş|replace=yenisiyle değiştirmek|prefer=tercih etmek|productive=verimli|encrypt=şifrelemek|permission=izin|committee=kurul|budget=bütçe|prevent=önlemek|invest=yatırım yapmak|skilled=nitelikli|decision=karar|increase=artırmak, artmak|efficiency=verimlilik|significantly=önemli ölçüde|branch=şube|attack=saldırı, saldırmak|perform=yapmak, yürütmek|award=ödül|immediate=hemen olan|gain=kazanç|improve=iyileştirmek|employee=çalışan|underused=yeterince kullanılmayan|access=erişmek, erişim|achieve=başarmak, ulaşmak|require=gerektirmek|provide=sağlamak|reduce=azaltmak|enable=olanak vermek|rely on=-e güvenmek, dayanmak|depend on=-e bağlı olmak|reveal=ortaya çıkarmak|suggest=öne sürmek, önermek|consider=düşünmek, göz önüne almak|emerge=ortaya çıkmak|decline=düşüş, azalmak|threat=tehdit|benefit=fayda|challenge=zorluk|research=araştırma|evidence=kanıt|survey=anket|findings=bulgular|widespread=yaygın|crucial=çok önemli|accurate=doğru, hatasız|reliable=güvenilir|available=mevcut, erişilebilir|recent=yakın zamandaki|although=-e rağmen|whereas=oysa, ise|unless=-medikçe|therefore=bu yüzden|moreover=üstelik|nevertheless=yine de|despite=-e rağmen (+isim)|publish=yayımlamak|cooperation=iş birliği|success=başarı|transform=dönüştürmek|delay=gecikme, geciktirmek|government=hükümet|coastal=kıyıya ait|flooding=sel, su baskını|climate change=iklim değişikliği|realise=fark etmek|importance=önem|gather=toplamak|sort=sınıflandırmak, ayıklamak|store=depolamak|remain=olarak kalmak|flight=uçuş|fog=sis|cost=maliyet|firm=şirket, firma|ancestor=ata|security=güvenlik|routine=olağan, rutin|update=güncelleme|receive=almak|lose=kaybetmek`.split("|").map(s=>s.split("="));
+// yanlış yapılan soruların kelimeleri: yeniler arasında önce gelir
+const MISS=new Set("publish|cooperation|success|transform|delay|government|coastal|flooding|climate change|realise|importance|gather|sort|store|remain|flight|fog|cost|firm|ancestor|security|routine|update|receive|lose|reluctant|satisfactory|depend on|urgent|measure".split("|"));
+
+// q: [soru, doğru, yanlış, yanlış, yanlış, açıklama]
+const READ=[
+{id:"r1",t:"Remote work",x:"Many companies introduced remote work as a temporary measure. Several years later, a large number of them have not returned to their old routines. Employees often say that they save time and can concentrate better at home. However, some managers argue that new staff learn more slowly when they cannot watch experienced colleagues.",q:[
+["Why was remote work first introduced?","As a short-term measure","To train new staff","Because managers wanted it","To replace experienced workers","“temporary measure” = geçici önlem."],
+["Some managers are worried that ----.","new employees may learn more slowly","employees waste time at home","companies will close","experienced staff will leave","Cevap “However” ile başlayan cümlede."]]},
+{id:"r2",t:"Passwords",x:"Weak passwords remain one of the most common causes of security problems. Although users are frequently warned, many of them still use the same password on several websites. As a result, a single leak can give attackers access to many accounts. For this reason, experts recommend password managers and two-step verification.",q:[
+["What happens if one password is used on several sites?","One leak can endanger many accounts","The sites stop working","Users receive fewer warnings","Verification becomes impossible","“As a result” sonucu verir."],
+["According to the passage, users ----.","often ignore the warnings they receive","are never warned","always use password managers","rarely have accounts","“Although users are frequently warned … still”: uyarılıyorlar ama devam ediyorlar."]]},
+{id:"r3",t:"Data and decisions",x:"Organisations now collect more data than ever before. Nevertheless, more data does not automatically lead to better decisions. If the information is inaccurate or managers do not know how to interpret it, the results may be misleading. What matters is not the amount of data but its quality and the skills of the people who use it.",q:[
+["What is the main idea?","Quality and skills matter more than quantity","Organisations should stop collecting data","Managers never use data","More data always means better decisions","“not the amount … but its quality” yapısı ana fikri verir."],
+["The word “misleading” is closest in meaning to ----.","giving a wrong idea","very useful","expensive","widely known","misleading = yanıltıcı."]]},
+{id:"r4",t:"Automation",x:"Automation is often seen as a threat to jobs. It is true that software can now perform many routine tasks that once required human workers. Yet history shows that new technologies also create occupations that did not exist before. The challenge, therefore, is to help workers gain the skills that these new roles demand.",q:[
+["The author believes that the main challenge is ----.","equipping workers with new skills","stopping automation","creating more routine tasks","studying history","“The challenge, therefore, is …”"],
+["Software can now ----.","do many routine tasks","replace every worker","teach history","prevent new occupations","“perform many routine tasks”."]]},
+{id:"r5",t:"Online reviews",x:"Before buying a product, many consumers read online reviews. Such comments can be helpful, but they are not always reliable. Some are written by people who have been paid to praise a product, while others come from competitors. Consequently, shoppers are advised to look for detailed reviews that mention both strengths and weaknesses.",q:[
+["Why may some reviews be unreliable?","Their writers may have hidden interests","They are too detailed","Consumers do not read them","They mention weaknesses","Parayla yazanlar ve rakipler = gizli çıkar."],
+["Shoppers are advised to prefer reviews that ----.","discuss both good and bad points","only praise the product","are very short","come from competitors","“both strengths and weaknesses”."]]}];
+
+const LISTEN=[
+{id:"l1",t:"A meeting is moved",x:"Hi everyone. Just a quick note about tomorrow. The project meeting has been moved from ten o'clock to two in the afternoon, because the client's flight is delayed. We will still meet in the same room. Please bring your latest progress reports.",q:[
+["What time is the meeting now?","At two in the afternoon","At ten in the morning","At twelve","In the evening","“moved from ten o'clock to two”."],
+["Why has it been moved?","The client's flight is delayed","The room is not available","The reports are late","The manager is ill","“because the client's flight is delayed”."]]},
+{id:"l2",t:"A new habit",x:"I used to study for five hours every Sunday, and then do nothing for the rest of the week. I forgot most of what I learned. Now I study for only twenty minutes a day. It feels easier, and surprisingly, I remember much more.",q:[
+["How does the speaker study now?","For a short time every day","Five hours on Sundays","Only at weekends","Not at all","“twenty minutes a day”."],
+["What is the result?","The speaker remembers more","The speaker forgets more","It is more difficult","Nothing has changed","“I remember much more”."]]},
+{id:"l3",t:"Library announcement",x:"Attention, please. Due to maintenance work, the online library will be unavailable on Saturday night between eleven p.m. and three a.m. If you need any articles this weekend, we recommend that you download them before Saturday evening.",q:[
+["The library will be unavailable because of ----.","maintenance work","a public holiday","a lack of articles","a power cut","“Due to maintenance work”."],
+["What are listeners advised to do?","Download articles in advance","Visit on Saturday night","Call the library","Wait until next month","“download them before Saturday evening”."]]},
+{id:"l4",t:"Choosing software",x:"We compared two systems for our office. The first one is cheaper, but it is difficult to learn. The second one costs more, yet our staff could use it after only one day of training. In the end, we chose the second one, because lost time is also a cost.",q:[
+["Which system did they choose?","The more expensive one","The cheaper one","Both of them","Neither of them","“we chose the second one”, ikincisi daha pahalı."],
+["Why?","It saves the staff time","It is free","It needs more training","The first one was not available","“lost time is also a cost”."]]},
+{id:"l5",t:"Sleep and memory",x:"Researchers have long been interested in how sleep affects memory. In one common type of study, people learn a list of words and are tested later. Those who sleep between learning and the test usually recall more than those who stay awake. This suggests that sleep helps the brain to store new information.",q:[
+["Who usually remembers more?","People who sleep before the test","People who stay awake","People who learn fewer words","Researchers","“Those who sleep … recall more”."],
+["The studies suggest that sleep ----.","supports the storing of information","erases new words","makes learning impossible","has no effect","“helps the brain to store new information”."]]}];
+
+const GRAM=[
+["---- the system is new, it already has serious problems.","Although","Despite","Because","So that","Ardından cümle + zıtlık → although."],
+["The project was delayed ---- a lack of funding.","because of","because","although","unless","Ardından isim + sebep → because of."],
+["---- being tired, she continued to work.","Despite","Although","Because","Unless","being tired isim-fiil → despite."],
+["We will lose the data ---- we make a backup.","unless","if","because","so","unless = yapmazsak."],
+["The first test failed; ----, the team did not give up.","nevertheless","therefore","for example","because","Başarısız oldu, yine de vazgeçmediler."],
+["Demand has risen sharply; ----, prices have gone up.","consequently","however","whereas","otherwise","Sebep-sonuç."],
+["Cloud storage is flexible. ----, it is often cheaper.","Moreover","However","Otherwise","Instead","İkinci bir artı ekleniyor → moreover."],
+["Save your work often; ----, you may lose it.","otherwise","therefore","moreover","although","otherwise = aksi halde."],
+["The report was written simply ---- everyone could understand it.","so that","despite","whereas","unless","Amaç → so that."],
+["Young users adapt quickly, ---- older users may need more support.","whereas","so that","because of","unless","İki grubu karşılaştırıyor."]];
+
+const day=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const btn=(text,fn,cls)=>{const b=el("button",text,cls);b.type="button";b.onclick=fn;return b};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* kayıt */
+let state={days:{},words:{}},db=null,loaded=false,pending=[],timer=null,dirty=false;
+const clone=o=>JSON.parse(JSON.stringify(o));
+function applyEv(s,e){
+  s.days=s.days||{};s.words=s.words||{};
+  const d=s.days[e.d]=s.days[e.d]||{q:0,c:0,w:0};
+  if(e.type==="t"){d.m=e.m;d.eq=e.eq;d.ec=e.ec}
+  else if(e.type==="q"){d.q++;if(e.ok)d.c++}
+  else{d.w++;const w=s.words[e.word]||{box:0};const box=e.ok?Math.min(w.box+1,4):0;
+    const next=new Date();next.setDate(next.getDate()+[0,1,3,7,14][box]);s.words[e.word]={box,due:day(next)}}
+}
+function record(e){e.d=e.d||day();applyEv(state,e);if(!loaded)pending.push(e);dirty=true;header();save()}
+function save(){
+  try{localStorage.setItem("yds",JSON.stringify(state))}catch(_){}
+  if(!db||!loaded)return;
+  clearTimeout(timer);timer=setTimeout(async()=>{
+    try{await db.doc("state/progress").set(clone(state));dirty=false;$("sync").textContent="Kaydedildi (telefon ve PC ortak)."}
+    catch(_){$("sync").textContent="Kaydedilemedi, bağlantını kontrol et."}},800);
+}
+function header(){
+  const d=(state.days||{})[day()]||{q:0,c:0,w:0};
+  $("today").textContent=`Bugün: ${d.q} soru, ${d.c} doğru, ${d.w} kelime tekrarı. Gün sonunda Takip sekmesine dakikanı yaz.`;
+}
+try{const s=JSON.parse(localStorage.getItem("yds"));if(s)state=s}catch(_){}
+function localOnly(){$("sync").textContent="Bu görünümde kayıt yalnızca bu cihazda tutulur."}
+(async()=>{
+  db=window.claude?await window.claude.use("db"):null;
+  if(!db)return localOnly();
+  db.doc("state/progress").onSnapshot(snap=>{
+    if(!snap.exists&&snap.metadata&&snap.metadata.fromCache)return;
+    if(!loaded){loaded=true;if(snap.exists){state=clone(snap.data());pending.forEach(e=>applyEv(state,e))}
+      $("sync").textContent="Kayıtlar hazır (telefon ve PC ortak).";if(pending.length)save();pending=[]}
+    else if(!dirty&&snap.exists)state=clone(snap.data());
+    header();
+  },()=>localOnly());
+})();
+
+/* ses */
+let tts=null;
+(async()=>{tts=window.claude?await window.claude.use("tts"):null})();
+function stop(){try{tts&&tts.stop()}catch(_){}try{speechSynthesis.cancel()}catch(_){}}
+function speak(text,rate,msg){
+  stop();msg.textContent="Çalıyor…";
+  const fallback=()=>{if(!("speechSynthesis" in window)){msg.textContent="Bu cihazda ses çalınamıyor.";return}
+    const u=new SpeechSynthesisUtterance(text);u.lang="en-GB";u.rate=rate;u.onend=()=>msg.textContent="";speechSynthesis.speak(u)};
+  if(tts)tts.speak(text,{rate,language:"en"}).then(()=>msg.textContent="").catch(e=>{if(e&&e.code==="not_granted"){tts=null;fallback()}else msg.textContent=""});
+  else fallback();
+}
+
+/* ekranlar */
+function question(q){
+  const [text,right,...rest]=q,exp=rest.pop();
+  const c=el("div",null,"card");c.append(el("p",text));
+  const out=el("div");
+  shuffle([right,...rest]).forEach(o=>{
+    const b=btn(o,()=>{
+      c.querySelectorAll(".opt").forEach(x=>{x.disabled=true;if(x.textContent===right)x.classList.add("ok")});
+      if(o!==right)b.classList.add("no");
+      out.append(el("div",(o===right?"Doğru. ":"Yanlış. ")+exp,"exp"));
+      record({type:"q",ok:o===right});
+    },"opt");
+    c.append(b)});
+  c.append(out);return c;
+}
+function picker(list,draw){
+  const wrap=el("div"),sel=el("select"),body=el("div");
+  list.forEach((p,i)=>{const o=el("option",(i+1)+". "+p.t);o.value=i;sel.append(o)});
+  sel.onchange=()=>{stop();body.replaceChildren();draw(list[sel.value],body)};
+  wrap.append(sel,body);draw(list[0],body);return wrap;
+}
+function reading(){return picker(READ,(p,body)=>{
+  body.append(el("div",p.x,"card"),...p.q.map(question));
+})}
+function listening(){return picker(LISTEN,(p,body)=>{
+  const c=el("div",null,"card"),msg=el("div",null,"mut"),script=el("p",p.x);script.hidden=true;
+  const row=el("div",null,"row");
+  row.append(btn("▶ Dinle",()=>speak(p.x,1,msg),"pri"),btn("▶ Yavaş",()=>speak(p.x,0.75,msg)),btn("■ Durdur",()=>{stop();msg.textContent=""}),btn("Metni göster / gizle",()=>script.hidden=!script.hidden));
+  c.append(el("div","Önce metne bakmadan iki kez dinle, soruları çöz, sonra metni açıp sesli tekrar et.","mut"),row,msg,script);
+  body.append(c,...p.q.map(question));
+})}
+function grammar(){const w=el("div");w.append(...shuffle(GRAM).map(question));return w}
+function words(){
+  const wrap=el("div");
+  let last=null;
+  function next(){
+    const t=day(),s=state.words||{};
+    const due=WORDS.filter(([w])=>s[w]&&s[w].due<=t),fresh=WORDS.filter(([w])=>!s[w]);
+    const first=fresh.filter(([w])=>MISS.has(w));
+    let pool=due.length?due:first.length?first:fresh;
+    if(pool.length>1)pool=pool.filter(p=>p[0]!==last);
+    wrap.replaceChildren();
+    const c=el("div",null,"card");
+    if(!pool.length){c.append(el("p","Bugünlük kelime tekrarın bitti. Yarın yenileri gelecek."));wrap.append(c);return}
+    const [w,m]=pool[Math.random()*pool.length|0];last=w;
+    const mean=el("div","","mean"),row=el("div",null,"row");
+    const msg=el("div",null,"mut");
+    const answer=ok=>{record({type:"w",word:w,ok});next()};
+    row.append(btn("🔊 Söyle",()=>speak(w,0.9,msg)),btn("Anlamı göster",()=>{mean.textContent=m;row.replaceChildren(btn("Bilemedim",()=>answer(false)),btn("Bildim",()=>answer(true),"pri"))},"pri"));
+    c.append(el("div",`Tekrar bekleyen: ${due.length} · Yeni: ${fresh.length}`,"mut"),el("div",w,"word"),mean,row,msg);
+    wrap.append(c);
+  }
+  next();return wrap;
+}
+function sources(){
+  const w=el("div",null,"card");
+  [["BBC 6 Minute English (dinleme)","https://www.bbc.co.uk/learningenglish/english/features/6-minute-english"],["VOA Learning English (yavaş dinleme)","https://learningenglish.voanews.com"],["Breaking News English (okuma + dinleme)","https://breakingnewsenglish.com"],["News in Levels (kolay haberler)","https://www.newsinlevels.com"],["The Conversation: Technology (akademik okuma)","https://theconversation.com/global/technology"],["ÖSYM 2025 YDS İngilizce kitapçığı","https://osym.gov.tr/2025ydsingilizce-temel-soru-kitapciginin-yayimlanmasi-10"]].forEach(([t,u])=>{
+    const p=el("p"),a=el("a",t);a.href=u;a.target="_blank";a.rel="noopener";p.append(a);w.append(p)});
+  return w;
+}
+/* takip */
+function planned(key){
+  if(key==="2027-03-28")return 0;if(key==="2027-01-31")return 180;
+  const n=new Date(key+"T12:00:00").getDay();
+  return n===0?(key>="2027-03-01"?180:90):[0,60,60,20,60,20,120][n];
+}
+function score(key,d){
+  const m=d.m||0,q=(d.q||0)+(d.eq||0),c=(d.c||0)+(d.ec||0),p=planned(key)||1;
+  return m?Math.round(50*Math.min(1,m/p)+30*(q?c/q:0)+20*Math.min(1,q/(p/3))):null;
+}
+function track(){
+  const w=el("div"),form=el("div",null,"card"),list=el("div",null,"card"),backup=el("div",null,"card");
+  const field=(text,type)=>{const l=el("label",text),i=el("input");i.type=type;if(type==="number"){i.min=0;i.inputMode="numeric"}l.append(i);form.append(l);return i};
+  const date=field("Tarih","date"),m=field("Çalıştığın dakika","number"),eq=field("Uygulama dışında çözdüğün soru","number"),ec=field("Bunların doğrusu","number");
+  date.value=day();
+  const msg=el("div",null,"mut");
+  const fill=()=>{const d=(state.days||{})[date.value]||{};m.value=d.m||"";eq.value=d.eq||"";ec.value=d.ec||"";msg.textContent="Plan: "+planned(date.value)+" dk"};
+  date.onchange=fill;
+  const draw=()=>{
+    list.replaceChildren(el("strong","Son 14 kayıt"));
+    const keys=Object.keys(state.days||{}).sort().reverse().slice(0,14);
+    if(!keys.length)list.append(el("p","Henüz kayıt yok.","mut"));
+    keys.forEach(k=>{const d=state.days[k],p=score(k,d);
+      list.append(el("p",`${k.slice(8)}.${k.slice(5,7)} · ${d.m||0} dk · ${(d.c||0)+(d.ec||0)}/${(d.q||0)+(d.eq||0)} doğru · ${d.w||0} kelime · puan ${p==null?"-":p}`))});
+  };
+  form.append(btn("Kaydet",()=>{
+    const n=i=>Math.max(0,parseInt(i.value,10)||0);
+    if(!date.value){msg.textContent="Tarih seç.";return}
+    if(n(ec)>n(eq)){msg.textContent="Doğru sayısı soru sayısından büyük olamaz.";return}
+    record({type:"t",d:date.value,m:n(m),eq:n(eq),ec:n(ec)});draw();msg.textContent="Kaydedildi.";
+  },"pri"),msg);
+  const box=el("textarea");box.rows=3;const info=el("div",null,"mut");
+  backup.append(el("strong","Yedek"),el("p","Haftada bir yedeği kopyalayıp Notlar'a yapıştır. Geri yüklemek için aynı metni kutuya yapıştır.","mut"),box,
+    btn("Yedeği kopyala",()=>{box.value=JSON.stringify(state);box.select();
+      const fail=()=>info.textContent="Kopyalanamadı; kutudaki metni elle kopyala.";
+      navigator.clipboard?navigator.clipboard.writeText(box.value).then(()=>info.textContent="Kopyalandı.",fail):fail()}),
+    btn("Yedeği geri yükle",()=>{try{const x=JSON.parse(box.value);if(!x||typeof x.days!=="object"||typeof x.words!=="object")throw 0;
+      state=x;dirty=true;save();header();fill();draw();info.textContent="Geri yüklendi."}catch(_){info.textContent="Bu metin geçerli bir yedek değil."}}),info);
+  fill();draw();w.append(form,list,backup);return w;
+}
+const TABS=[["Takip",track],["Kelime",words],["Okuma",reading],["Dinleme",listening],["Bağlaç",grammar],["Kaynaklar",sources]];
+TABS.forEach(([name,fn],i)=>{
+  const b=btn(name,()=>{stop();[...$("nav").children].forEach(x=>x.setAttribute("aria-selected",x===b));$("view").replaceChildren(fn())});
+  b.setAttribute("aria-selected",name==="Kelime");$("nav").append(b)});
+$("view").append(words());header();
+</script>
+</body>
+</html>
