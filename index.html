@@ -411,6 +411,55 @@ TYPES.push(
 ...[["Anlamı bozan cümle: (I) Water is becoming scarce in many regions. (II) Agriculture uses a large share of fresh water. (III) Farmers are therefore adopting more efficient irrigation. (IV) Many people enjoy swimming in summer. (V) Such methods can save considerable amounts of water.","IV","I","II","III","V","Konu su kıtlığı ve tarım; yüzme konu dışı."],
 ["Anlamı bozan cümle: (I) Online shopping has changed consumer behaviour. (II) People can compare prices within seconds. (III) Reviews also influence what they buy. (IV) As a result, physical shops must offer something different. (V) Paper was invented many centuries ago.","V","I","II","III","IV","Kağıdın icadı konu dışı."]].map(q=>({cat:"Anlamı bozan cümle",q})));
 
+/* ek sorular (27.12.2026): dil bilgisi, bağlaç, kelime */
+TYPES.push(...[
+["If I ---- you, I would accept the offer.","were","am","will be","have been","would be","Type 2: If I were you."],
+["The report ---- by the time the meeting started.","had been prepared","has prepared","is preparing","prepares","will prepare","Toplantıdan önce hazırlanmıştı: had been V3."],
+["I am looking forward to ---- from you.","hearing","hear","heard","be heard","have heard","look forward to + V-ing."],
+["The device is small enough ---- in a pocket.","to fit","fitting","fits","fitted","that fits","enough + to V."],
+["It was ---- a difficult question that nobody could answer it.","such","so","too","very","enough","such a + sıfat + isim + that."],
+["The question was ---- difficult that nobody could answer it.","so","such","too","enough","very","so + sıfat + that."],
+["She denied ---- the confidential file.","opening","to open","open","opened","to have open","deny + V-ing."],
+["The company decided ---- its headquarters to Ankara.","to move","moving","move","moved","having moved","decide + to V."],
+["He is used to ---- long hours.","working","work","worked","be working","have worked","be used to + V-ing = alışkın olmak."],
+["The city ---- I was born has changed a lot.","where","which","who","whose","when","Yer + tam cümle → where."],
+["The students, most of ---- work full-time, attend evening classes.","whom","who","which","whose","them","most of whom: insan + of."],
+["If the weather had been better, we ---- the trip.","would not have cancelled","will not cancel","do not cancel","had not cancelled","are not cancelling","Type 3."],
+["By next June, she ---- here for ten years.","will have worked","works","has worked","had worked","is working","By + gelecek zaman → will have V3."],
+["The new rules ---- be followed by all staff; there is no exception.","must","might","would","could have","may have","Zorunluluk → must."],
+["He ---- have left already; his car is not here.","must","should","would","shall","need","Güçlü çıkarım → must have V3."],
+["The more carefully you read, the ---- mistakes you make.","fewer","less","few","little","lesser","the more …, the fewer + sayılabilen isim."],
+["Very ---- research has been done on this subject.","little","few","many","a few","several","research sayılamaz → little."],
+["Hardly had we sat down ---- the phone rang.","when","than","then","that","while","Hardly … when."]].map(q=>({cat:"Dil bilgisi",q})),
+...[["The government aims to ---- the number of traffic accidents.","decrease","resemble","inherit","admire","borrow","decrease = azaltmak."],
+["Scientists have ---- a new method to recycle plastic.","developed","cancelled","refused","delayed","forbidden","develop a method = yöntem geliştirmek."],
+["The two companies reached an ---- after long talks.","agreement","injury","ancestor","shortage","appetite","reach an agreement."],
+["Regular exercise has a positive ---- on mental health.","effect","supply","branch","budget","permission","have an effect on."],
+["The museum is ---- to the public every day except Monday.","open","able","fond","aware","capable","open to the public."],
+["Many species are ---- threatened by climate change.","seriously","hardly","gratefully","politely","scarcely","seriously threatened = ciddi tehdit altında."],
+["The instructions were so ---- that nobody understood them.","unclear","reliable","efficient","accurate","sufficient","Kimse anlamadıysa belirsizdi."],
+["The team ---- its goal two months earlier than planned.","achieved","prevented","rejected","doubted","postponed","achieve a goal."],
+["Water is ---- for all living things.","essential","optional","reluctant","previous","rare","essential = vazgeçilmez."],
+["The price of the product ---- on the quality of the materials.","depends","consists","insists","applies","belongs","depend on."],
+["The committee consists ---- seven members.","of","on","in","for","with","consist of."],
+["The manager took the employee's opinion into ----.","account","effect","place","advantage","charge","take into account = göz önüne almak."]].map(q=>({cat:"Kelime",q})));
+
+GRAM.push(
+["---- you have any questions, do not hesitate to contact us.","If","Unless","Although","Despite","Whereas","Koşul: sorunuz olursa."],
+["The match was postponed ---- the heavy snow.","owing to","although","so that","whereas","even if","owing to + isim = yüzünden."],
+["He passed the exam ---- he had very little time to study.","even though","because","so that","unless","in case","Zıtlık + cümle."],
+["Take an umbrella ---- it rains.","in case","unless","whereas","so that","despite","in case = olur da … diye."],
+["You can borrow the car ---- you return it by six.","provided that","unless","although","whereas","due to","provided that = şartıyla."],
+["---- the company made a profit, it did not raise salaries.","While","Because of","Unless","Therefore","So that","While burada zıtlık: … -se de."],
+["The system is fast and secure. ----, it is easy to use.","Furthermore","However","Otherwise","Nevertheless","Instead","Ekleme → furthermore."],
+["She did not call a taxi; ----, she walked home.","instead","moreover","therefore","for example","similarly","instead = onun yerine."],
+["---- the bad weather, the plane landed safely.","In spite of","Although","Because","Even though","Unless","İsim + zıtlık → in spite of."],
+["---- the roads were icy, the school was closed.","Since","Despite","Unless","Owing to","So that","Sebep + cümle → since."],
+["Some people learn by reading, ---- others learn by doing.","while","so that","unless","because of","therefore","Karşılaştırma."],
+["He saved money for years ---- he could study abroad.","so that","despite","whereas","even though","owing to","Amaç → so that."]);
+
+WORDS.push(...`decrease=azaltmak, azalmak|develop=geliştirmek|method=yöntem|recycle=geri dönüştürmek|agreement=anlaşma|effect=etki|species=tür|seriously=ciddi biçimde|threaten=tehdit etmek|instructions=talimatlar|unclear=belirsiz|goal=hedef|consist of=-den oluşmak|take into account=göz önüne almak|postpone=ertelemek|borrow=ödünç almak|deny=inkâr etmek|confidential=gizli|headquarters=genel merkez|profit=kâr|salary=maaş|abroad=yurt dışında|hesitate=tereddüt etmek|accident=kaza`.split("|").map(x=>x.split("=")).filter(([w])=>!WORDS.some(o=>o[0]===w)));
+
 function card(a){
   const w=el("div");
   if(a.text)w.append(el("div",a.text,"card"));
