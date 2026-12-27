@@ -188,6 +188,7 @@ function listening(){return picker(LISTEN,(p,body)=>{
   body.append(c,...p.q.map(question));
 })}
 function grammar(){const w=el("div");w.append(...shuffle(GRAM).map(question));return w}
+const wait={};let seen=0;
 function words(){
   const wrap=el("div");
   let last=null;
@@ -195,7 +196,10 @@ function words(){
     const t=day(),s=state.words||{};
     const due=WORDS.filter(([w])=>s[w]&&s[w].due<=t),fresh=WORDS.filter(([w])=>!s[w]);
     const first=fresh.filter(([w])=>MISS.has(w));
-    let pool=due.length?due:first.length?first:fresh;
+    /* bilinemeyen kelime, araya başka kartlar girene kadar bekler */
+    const ready=l=>l.filter(([w])=>(wait[w]||0)<=seen);
+    let pool=[ready(due),ready(first),ready(fresh)].find(l=>l.length)||[];
+    if(!pool.length&&due.length)pool=[due.slice().sort((x,y)=>(wait[x[0]]||0)-(wait[y[0]]||0))[0]];
     if(pool.length>1)pool=pool.filter(p=>p[0]!==last);
     wrap.replaceChildren();
     const c=el("div",null,"card");
@@ -203,7 +207,7 @@ function words(){
     const [w,m]=pool[Math.random()*pool.length|0];last=w;
     const mean=el("div","","mean"),row=el("div",null,"row");
     const msg=el("div",null,"mut");
-    const answer=ok=>{record({type:"w",word:w,ok});next()};
+    const answer=ok=>{seen++;if(ok)delete wait[w];else wait[w]=seen+8+(Math.random()*8|0);record({type:"w",word:w,ok});next()};
     row.append(btn("🔊 Söyle",()=>speak(w,0.9,msg)),btn("Anlamı göster",()=>{mean.textContent=m;row.replaceChildren(btn("Bilemedim",()=>answer(false)),btn("Bildim",()=>answer(true),"pri"))},"pri"));
     c.append(el("div",`Tekrar bekleyen: ${due.length} · Yeni: ${fresh.length}`,"mut"),el("div",w,"word"),mean,row,msg);
     wrap.append(c);
@@ -459,6 +463,66 @@ GRAM.push(
 ["He saved money for years ---- he could study abroad.","so that","despite","whereas","even though","owing to","Amaç → so that."]);
 
 WORDS.push(...`decrease=azaltmak, azalmak|develop=geliştirmek|method=yöntem|recycle=geri dönüştürmek|agreement=anlaşma|effect=etki|species=tür|seriously=ciddi biçimde|threaten=tehdit etmek|instructions=talimatlar|unclear=belirsiz|goal=hedef|consist of=-den oluşmak|take into account=göz önüne almak|postpone=ertelemek|borrow=ödünç almak|deny=inkâr etmek|confidential=gizli|headquarters=genel merkez|profit=kâr|salary=maaş|abroad=yurt dışında|hesitate=tereddüt etmek|accident=kaza`.split("|").map(x=>x.split("=")).filter(([w])=>!WORDS.some(o=>o[0]===w)));
+
+/* YDS tarzı yeni içerik (27.12.2026), özgün */
+READ.unshift(
+{id:"y1",t:"Yeni · Urban green spaces",x:"Urban planners increasingly regard parks not as a luxury but as part of a city's basic infrastructure. Trees lower street temperatures during heatwaves, and soil absorbs rainwater that would otherwise overwhelm drainage systems. Studies also link access to greenery with lower levels of stress. Nevertheless, these benefits are unevenly shared, since wealthier districts tend to have more and better-maintained parks than poorer ones.",q:[
+["It is stated in the passage about urban parks that ----.","they are now seen by many planners as essential","they raise street temperatures","they are found mainly in poor districts","they make drainage systems unnecessary","they have no effect on stress","“not as a luxury but as part of basic infrastructure”."],
+["According to the passage, soil in parks is useful because it ----.","takes in rainwater","produces drinking water","reduces air traffic","keeps streets warm","replaces all pipes","“soil absorbs rainwater”."],
+["The author's main concern is that ----.","not everyone benefits equally from green spaces","parks are too expensive to build","trees cause floods","planners ignore heatwaves","stress cannot be measured","“unevenly shared”."]]},
+{id:"y2",t:"Yeni · Antibiotic resistance",x:"Antibiotics have saved millions of lives, yet their effectiveness is gradually declining. Each time they are used, bacteria that happen to resist them are more likely to survive and multiply. Taking antibiotics for viral infections, against which they are useless, therefore speeds up the problem for no gain. Developing new drugs is slow and costly, so careful use of existing ones remains essential.",q:[
+["The passage points out that antibiotics ----.","are becoming less effective over time","cure all viral infections","are cheap to develop","have saved very few people","stop bacteria from ever surviving","“gradually declining”."],
+["Using antibiotics against viruses is harmful because it ----.","encourages resistance without any benefit","makes viruses stronger than bacteria","is the fastest cure","reduces the cost of drugs","kills only resistant bacteria","“speeds up the problem for no gain”."],
+["It can be understood from the passage that new antibiotics ----.","cannot be relied upon to solve the problem quickly","are produced every month","are no longer needed","are easy to make","have already replaced old ones","“slow and costly”."]]},
+{id:"y3",t:"Yeni · The Silk Road",x:"The Silk Road was not a single route but a network of paths linking China with the Mediterranean. Few merchants travelled its whole length; instead, goods passed from one trader to another, gaining value at each stage. Ideas travelled in the same manner. Paper-making, religious beliefs and even diseases spread along these routes, showing that trade carries far more than merchandise.",q:[
+["According to the passage, the Silk Road ----.","consisted of many connected routes","was one straight road","was used only for silk","ended in China","was travelled completely by most merchants","“a network of paths”."],
+["Goods generally reached distant markets ----.","by passing through several traders","by being carried by one merchant","by sea only","without changing in price","through government officials","“from one trader to another”."],
+["The main idea of the final sentences is that trade routes ----.","also transmit ideas and diseases","carry only goods","prevent cultural contact","were always safe","destroyed paper-making","“far more than merchandise”."]]},
+{id:"y4",t:"Yeni · Algorithms in hiring",x:"Some employers use algorithms to screen job applications, hoping to save time and remove human prejudice. However, a system trained on past hiring decisions may simply learn the preferences those decisions contained. If a company has mostly hired people from a particular background, the software may favour similar candidates. Regular checks of the results are needed to detect such bias.",q:[
+["Employers turn to such algorithms partly in order to ----.","reduce human prejudice","increase the number of interviews","hire only from one background","slow down recruitment","avoid using computers","“remove human prejudice”."],
+["A system trained on past decisions may ----.","repeat earlier biases","ignore all previous data","hire people at random","make managers unnecessary","refuse every application","“learn the preferences those decisions contained”."],
+["The author recommends that the results should be ----.","examined regularly","kept secret","accepted without question","deleted immediately","used only once","“Regular checks”."]]},
+{id:"y5",t:"Yeni · Deep-sea life",x:"The deep ocean was once believed to be almost lifeless because no sunlight reaches it. The discovery of hydrothermal vents in the 1970s challenged this view. Around these openings in the seafloor, bacteria obtain energy from chemicals rather than from light, and they in turn support worms, crabs and other animals. Such communities show that life can flourish under conditions formerly thought impossible.",q:[
+["Scientists once thought the deep ocean had little life because ----.","it receives no sunlight","it has too many vents","it is full of crabs","it was discovered in the 1970s","bacteria live there","“no sunlight reaches it”."],
+["The bacteria around the vents ----.","get their energy from chemicals","depend on sunlight","feed on crabs","cannot support other animals","live only near the surface","“from chemicals rather than from light”."],
+["The passage is mainly about how ----.","a discovery changed ideas about where life can exist","sunlight reaches the seafloor","crabs are caught","the ocean was formed","bacteria cause disease","Ana fikir: önceki görüş sarsıldı."]]},
+{id:"y6",t:"Yeni · Four-day week",x:"Several organisations have tested a four-day working week without reducing pay. Many report that productivity remained stable, partly because meetings became shorter and interruptions fewer. Employees also described feeling less exhausted. Critics caution, however, that the results may not apply to every sector: hospitals or shops, which must stay open, might need to hire more staff to maintain the same service.",q:[
+["In the trials, productivity often stayed the same partly because ----.","time at work was used more efficiently","employees were paid less","more meetings were held","shops closed","staff worked at night","Toplantılar kısaldı, kesintiler azaldı."],
+["Critics argue that ----.","the findings may not be valid for all sectors","employees became more tired","pay was always reduced","hospitals do not need staff","no organisation tested it","“may not apply to every sector”."],
+["For hospitals, a four-day week might mean ----.","employing additional people","closing permanently","shorter opening hours being required by law","lower service for free","fewer patients","“hire more staff”."]]});
+
+const CLOZE3="Coffee is one of the most (1)---- traded products in the world. Millions of small farmers depend (2)---- it for their income. In recent years, however, rising temperatures (3)---- production difficult in some regions. (4)---- farmers adopt new methods, yields are likely to fall further.";
+TYPES.push(
+...[["Cloze C, boşluk (1)","widely","hardly","barely","rarely","nearly","widely traded = yaygın olarak alınıp satılan."],
+["Cloze C, boşluk (2)","on","in","at","of","from","depend on."],
+["Cloze C, boşluk (3)","have made","will have made","had made","make up","are made","In recent years → present perfect."],
+["Cloze C, boşluk (4)","Unless","Despite","Because of","So that","Whereas","Yeni yöntem benimsemezlerse → unless."]].map(q=>({cat:"Cloze",text:CLOZE3,q})),
+...[["Although the telescope was launched decades ago, ----.","it continues to provide valuable data","it has not been launched yet","so scientists stopped using it","because space is very large","it was launched recently","Zıtlık: eski ama hâlâ veri veriyor."],
+["Unless water is used more carefully, ----.","many regions may face serious shortages","shortages had already ended","rainfall was measured","people would have saved money","water boils at 100 degrees","Unless + geniş zaman → may."],
+["Since the museum was renovated, ----.","the number of visitors has doubled","it will close last year","visitors did not exist","it is going to be built","the builders had leave","Since → ana cümle present perfect."],
+["Just as exercise strengthens the body, ----.","reading can sharpen the mind","the gym closes at night","nobody likes running","the body had been weak","muscles are made of cells","Just as … = … gibi; benzetme."],
+["The engineers tested the bridge repeatedly ----.","to make sure that it was safe","despite they wanted safety","unless it will be safe","because of it was long","whereas bridges are tests","Amaç → to make sure."],
+["Were governments to invest more in public transport, ----.","air pollution in cities could decrease","traffic had been a problem","buses are invented","people drove yesterday","it was a good idea","Devrik Type 2: Were … to → could."]].map(q=>({cat:"Cümle tamamlama",q})),
+...[["Paragraf tamamlama: Sleep is often the first thing people give up when they are busy. ----. Attention weakens, mistakes increase and new information is harder to remember.","Yet this sacrifice has a clear cost","Beds were very different in the past","Some animals sleep standing up","Busy people earn more money","Dreams are difficult to explain","Sonraki cümle zararları anlatıyor."],
+["Paragraf tamamlama: Many old buildings are pulled down to make way for new ones. ----. Reusing existing structures saves materials and preserves local character.","There is, however, often a better alternative","New buildings are always taller","Demolition machines are loud","Cities have long histories","Architects study for years","Boşluktan sonra alternatif (yeniden kullanım) geliyor."],
+["Paragraf tamamlama: Languages borrow words from one another all the time. English is a good example. ----.","A large share of its vocabulary comes from French and Latin","It is spoken in many airports","Learning it takes patience","Some people dislike grammar","Dictionaries are now online","Örnek, ödünç kelimeleri göstermeli."],
+["Paragraf tamamlama: ----. For instance, a smartwatch can now record heart rate throughout the day and warn its user of irregular rhythms.","Technology is changing how people monitor their health","Watches were invented centuries ago","Doctors prefer paper records","Phones are sometimes expensive","Exercise is tiring for some","Giriş cümlesi örneği kapsamalı."]].map(q=>({cat:"Paragraf tamamlama",q})),
+...[["Diyalog: A: I've been studying for weeks, but my score hasn't changed.  B: ----  A: Not really. I just solve the questions and move on.","Do you go back over your mistakes?","When is the exam?","Where did you buy the book?","Was it a long test?","Do you like English films?","“Not really. I just … move on” → yanlışlara dönüyor musun?"],
+["Diyalog: A: Our department is switching to a new system next month.  B: ----  A: There will be two training sessions before it starts.","How will we learn to use it?","Why was the old one built?","Who is your manager?","Did you enjoy your holiday?","Is it raining outside?","Cevap eğitimle ilgili."],
+["Diyalog: A: I read that electric buses will replace the old ones.  B: ----  A: Probably, although the initial cost is very high.","Will that really improve air quality?","How old are you?","Which bus did you miss yesterday?","Do you drive to work?","Who wrote the article?","“Probably, although…” evet/hayır sorusuna cevap."],
+["Diyalog: A: Why did you choose to do a doctorate?  B: ----  A: That sounds like a good reason, as long as you can manage the time.","I want to research a problem I keep seeing at work.","I haven't chosen a restaurant yet.","The library is on the second floor.","It was very cold last winter.","My phone is out of battery.","A “good reason” diyor: B bir sebep vermiş."]].map(q=>({cat:"Diyalog",q})),
+...[["The new evidence has ---- doubt on the earlier theory.","cast","made","done","given","put off","cast doubt on = şüphe düşürmek."],
+["The company is ---- for its high-quality products.","renowned","reluctant","vulnerable","scarce","urgent","renowned for = ile ünlü."],
+["Researchers have long sought to ---- the causes of the disease.","identify","postpone","borrow","hesitate","consist","identify causes = nedenleri belirlemek."],
+["The effects of the policy were ----; hardly anyone noticed them.","negligible","dramatic","enormous","remarkable","overwhelming","negligible = önemsiz."],
+["The talks broke ---- after neither side agreed to compromise.","down","up to","out of","into","over","break down = çıkmaza girmek."]].map(q=>({cat:"Kelime",q})),
+...[["The samples ---- in a freezer since they were collected.","have been kept","keep","are keeping","had kept","will keep","since + edilgen perfect."],
+["No sooner had the lecture begun ---- the power failed.","than","when","then","that","as","No sooner … than."],
+["It is high time we ---- action on this issue.","took","take","will take","have taken","are taking","It is high time + V2."],
+["The road, ---- was built last year, is already damaged.","which","that","what","where","whose","Virgülden sonra which."],
+["She would rather you ---- anyone about this.","didn't tell","don't tell","not tell","won't tell","haven't told","would rather + özne + V2."]].map(q=>({cat:"Dil bilgisi",q})));
+
+WORDS.push(...`infrastructure=altyapı|luxury=lüks|absorb=emmek|drainage=drenaj, tahliye|unevenly=eşit olmayan biçimde|wealthy=varlıklı|district=bölge, semt|effectiveness=etkililik|resist=direnmek|survive=hayatta kalmak|multiply=çoğalmak|useless=işe yaramaz|costly=maliyetli|route=güzergâh|merchant=tüccar|belief=inanç|disease=hastalık|spread=yayılmak|merchandise=ticari mal|screen=elemek, taramak|applicant=başvuran|prejudice=ön yargı|bias=yanlılık|favour=kayırmak, tercih etmek|detect=tespit etmek|recruitment=işe alım|seafloor=deniz tabanı|flourish=gelişip serpilmek|formerly=eskiden|challenge a view=bir görüşü sorgulamak|interruption=kesinti|exhausted=bitkin|caution=uyarmak|apply to=için geçerli olmak|yield=verim, ürün|income=gelir|launch=fırlatmak, başlatmak|valuable=değerli|renovate=yenilemek|strengthen=güçlendirmek|sharpen=keskinleştirmek|demolish=yıkmak|preserve=korumak|sacrifice=fedakârlık|attention=dikkat|irregular=düzensiz|cast doubt on=şüphe düşürmek|renowned=ünlü|identify=belirlemek|negligible=önemsiz|dramatic=çarpıcı|enormous=devasa|remarkable=dikkat çekici|overwhelming=ezici|compromise=uzlaşmak|break down=bozulmak, çıkmaza girmek|sample=örnek|issue=sorun, konu|damage=zarar vermek|seek=aramak, çabalamak|cause=neden|abandon=terk etmek|accumulate=birikmek|acquire=edinmek|adequate=yeterli|adverse=olumsuz|allocate=tahsis etmek|alter=değiştirmek|ambiguous=belirsiz, iki anlamlı|anticipate=öngörmek|arise=ortaya çıkmak|attribute to=-e bağlamak|comprehensive=kapsamlı|conduct=yürütmek|constraint=kısıtlama|contradict=çelişmek|conventional=geleneksel|deteriorate=kötüleşmek|diminish=azalmak|distinguish=ayırt etmek|enhance=geliştirmek, artırmak|exceed=aşmak|exploit=yararlanmak, sömürmek|facilitate=kolaylaştırmak|feasible=uygulanabilir|fluctuate=dalgalanmak|hinder=engellemek|imply=ima etmek|inevitable=kaçınılmaz|mitigate=hafifletmek|notion=kavram, düşünce|obsolete=modası geçmiş|persist=sürmek|predominant=baskın|prevail=hâkim olmak|profound=derin|retain=elde tutmak|scarce=kıt|substantial=önemli miktarda|sustain=sürdürmek|thrive=gelişmek|undermine=zayıflatmak|yet=henüz; ama`.split("|").map(x=>x.split("=")).filter(([w])=>!WORDS.some(o=>o[0]===w)));
 
 function card(a){
   const w=el("div");
