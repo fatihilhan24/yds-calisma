@@ -26,6 +26,7 @@ button:disabled{cursor:default}
 .opt.ok{border:2px solid var(--ok);color:var(--ok)}
 .opt.no{border:2px solid var(--no);color:var(--no)}
 .word{font-size:2rem;text-align:center;margin:20px 0 4px}
+.ico{font-size:3.5rem;text-align:center;line-height:1.2;margin-top:12px}
 .mean{text-align:center;font-size:1.2rem;min-height:1.6em;color:var(--acc)}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
 .mut{color:var(--mut);font-size:.9rem}
@@ -171,23 +172,316 @@ function question(q){
     c.append(b)});
   c.append(out);return c;
 }
-function picker(list,draw){
-  const wrap=el("div"),sel=el("select"),body=el("div");
-  list.forEach((p,i)=>{const o=el("option",(i+1)+". "+p.t);o.value=i;sel.append(o)});
-  sel.onchange=()=>{stop();body.replaceChildren();draw(list[sel.value],body)};
-  wrap.append(sel,body);draw(list[0],body);return wrap;
+/* doğru çözülen soru bir daha gelmez (kayıt: state.wrong[soru]===false) */
+const solved=q=>(state.wrong||{})[q[0]]===false;
+function quiz(items,get=x=>x){
+  const w=el("div");
+  const draw=all=>{
+    w.replaceChildren();
+    const left=items.filter(a=>all||!solved(get(a))),done=items.length-left.length;
+    if(done)w.append(el("p",left.length?`${done} soruyu çözdün, onlar gizlendi.`:"Buradaki soruların hepsini çözdün. 🎉","mut"),btn("Çözdüklerimi yine göster",()=>draw(true)));
+    let last="";
+    left.forEach(a=>{if(a.text&&a.text!==last){last=a.text;w.append(el("div",a.text,"card"))}w.append(question(get(a)))});
+  };
+  draw(false);return w;
 }
+function picker(list,draw,done=()=>false){
+  const wrap=el("div"),sel=el("select"),body=el("div");
+  list.forEach((p,i)=>{const o=el("option",(done(p)?"✓ ":"")+(i+1)+". "+p.t);o.value=i;sel.append(o)});
+  sel.onchange=()=>{stop();body.replaceChildren();draw(list[sel.value],body)};
+  const start=Math.max(0,list.findIndex(p=>!done(p)));sel.value=start;
+  wrap.append(sel,body);draw(list[start],body);return wrap;
+}
+const allSolved=p=>p.q.every(solved);
 function reading(){return picker(READ,(p,body)=>{
-  body.append(el("div",p.x,"card"),...p.q.map(question));
-})}
+  body.append(el("div",p.x,"card"),quiz(p.q));
+},allSolved)}
 function listening(){return picker(LISTEN,(p,body)=>{
   const c=el("div",null,"card"),msg=el("div",null,"mut"),script=el("p",p.x);script.hidden=true;
   const row=el("div",null,"row");
   row.append(btn("▶ Dinle",()=>speak(p.x,1,msg),"pri"),btn("▶ Yavaş",()=>speak(p.x,0.75,msg)),btn("■ Durdur",()=>{stop();msg.textContent=""}),btn("Metni göster / gizle",()=>script.hidden=!script.hidden));
   c.append(el("div","Önce metne bakmadan iki kez dinle, soruları çöz, sonra metni açıp sesli tekrar et.","mut"),row,msg,script);
-  body.append(c,...p.q.map(question));
-})}
-function grammar(){const w=el("div");w.append(...shuffle(GRAM).map(question));return w}
+  body.append(c,quiz(p.q));
+},allSolved)}
+function grammar(){return quiz(shuffle(GRAM))}
+const ICON={'satisfactory':'👌',
+'reluctant':'🙅',
+'largely':'🗺️',
+'approve':'✅',
+'urgent':'🚨',
+'measure':'📏',
+'heavily':'🏋️',
+'cancel':'❌',
+'dense':'🌫️',
+'adopt':'🤝',
+'expensive':'💸',
+'protect':'🛡️',
+'outdated':'📟',
+'replace':'🔁',
+'prefer':'👉',
+'productive':'🏭',
+'encrypt':'🔐',
+'permission':'🎫',
+'committee':'👥',
+'budget':'💰',
+'prevent':'✋',
+'invest':'📈',
+'skilled':'🛠️',
+'decision':'⚖️',
+'increase':'⬆️',
+'efficiency':'⚙️',
+'significantly':'‼️',
+'branch':'🌿',
+'attack':'⚔️',
+'perform':'🎭',
+'award':'🏆',
+'immediate':'⚡',
+'gain':'➕',
+'improve':'📶',
+'employee':'👔',
+'underused':'🕸️',
+'access':'🔑',
+'achieve':'🥇',
+'require':'📋',
+'provide':'🎁',
+'reduce':'✂️',
+'enable':'🔓',
+'rely on':'🪢',
+'depend on':'🔗',
+'reveal':'🎬',
+'suggest':'💡',
+'consider':'🤔',
+'emerge':'🌅',
+'decline':'📉',
+'threat':'⚠️',
+'benefit':'💚',
+'challenge':'🧗',
+'research':'🔬',
+'evidence':'🔍',
+'survey':'📝',
+'findings':'🧾',
+'widespread':'🌍',
+'crucial':'🎯',
+'accurate':'🏹',
+'reliable':'⚓',
+'available':'🟢',
+'recent':'🕒',
+'although':'🔀',
+'whereas':'↔️',
+'unless':'🚧',
+'therefore':'➡️',
+'moreover':'➕',
+'nevertheless':'💪',
+'despite':'☔',
+'publish':'📰',
+'cooperation':'🤲',
+'success':'🎉',
+'transform':'🦋',
+'delay':'⏳',
+'government':'🏛️',
+'coastal':'🏖️',
+'flooding':'🌊',
+'climate change':'🌡️',
+'realise':'😮',
+'importance':'⭐',
+'gather':'🧺',
+'sort':'🗂️',
+'store':'📦',
+'remain':'⚓',
+'flight':'✈️',
+'fog':'🌁',
+'cost':'🏷️',
+'firm':'🏢',
+'ancestor':'👴',
+'security':'🔒',
+'routine':'🔄',
+'update':'🆕',
+'receive':'📨',
+'lose':'🕳️',
+'expand':'🎈',
+'maintain':'🔧',
+'obtain':'🎣',
+'establish':'🏗️',
+'indicate':'👈',
+'assess':'🧮',
+'estimate':'🎲',
+'determine':'🧭',
+'contribute to':'🧩',
+'result in':'🎯',
+'result from':'🌱',
+'lead to':'🛤️',
+'account for':'🥧',
+'cope with':'🧘',
+'carry out':'🚚',
+'point out':'👆',
+'rule out':'🚫',
+'put off':'📅',
+'bring about':'🌪️',
+'come up with':'💡',
+'demand':'🛒',
+'supply':'🚛',
+'growth':'🌱',
+'consumption':'🍽️',
+'policy':'📜',
+'approach':'🚶',
+'outcome':'🏁',
+'impact':'💥',
+'source':'⛲',
+'shortage':'🪫',
+'advantage':'👍',
+'drawback':'👎',
+'requirement':'☑️',
+'behaviour':'🧍',
+'knowledge':'🧠',
+'current':'📍',
+'previous':'⏮️',
+'various':'🎨',
+'sufficient':'🍵',
+'rare':'💎',
+'common':'👫',
+'complex':'🕸️',
+'efficient':'🚀',
+'vulnerable':'🐣',
+'considerable':'🐘',
+'essential':'💧',
+'potential':'🌰',
+'gradually':'🐢',
+'rapidly':'🐇',
+'merely':'🤏',
+'furthermore':'⏩',
+'consequently':'⛓️',
+'otherwise':'↪️',
+'provided that':'🤞',
+'in order to':'🥅',
+'owing to':'🙏',
+'regardless of':'🤷',
+'decrease':'🔻',
+'develop':'🧪',
+'method':'🗺️',
+'recycle':'♻️',
+'agreement':'🤝',
+'effect':'✨',
+'species':'🦎',
+'seriously':'😠',
+'threaten':'😡',
+'instructions':'📖',
+'unclear':'❓',
+'goal':'🥅',
+'consist of':'🧱',
+'take into account':'🧠',
+'postpone':'⏰',
+'borrow':'🫱',
+'deny':'🙅',
+'confidential':'🤫',
+'headquarters':'🏬',
+'profit':'💵',
+'salary':'💳',
+'abroad':'🛫',
+'hesitate':'😬',
+'accident':'🚑',
+'infrastructure':'🌉',
+'luxury':'👑',
+'absorb':'🧽',
+'drainage':'🚰',
+'unevenly':'🎢',
+'wealthy':'🤑',
+'district':'🏘️',
+'effectiveness':'✅',
+'resist':'🧱',
+'survive':'🛟',
+'multiply':'✖️',
+'useless':'🗑️',
+'costly':'💸',
+'route':'🛣️',
+'merchant':'🧔',
+'belief':'🕯️',
+'disease':'🤒',
+'spread':'🕷️',
+'merchandise':'🛍️',
+'screen':'🔎',
+'applicant':'🙋',
+'prejudice':'🙈',
+'bias':'⚖️',
+'favour':'💝',
+'detect':'📡',
+'recruitment':'🧑\u200d💼',
+'seafloor':'🐙',
+'flourish':'🌸',
+'formerly':'📼',
+'challenge a view':'🥊',
+'interruption':'📵',
+'exhausted':'🥱',
+'caution':'🚸',
+'apply to':'🎯',
+'yield':'🌾',
+'income':'💰',
+'launch':'🚀',
+'valuable':'💎',
+'renovate':'🏚️',
+'strengthen':'💪',
+'sharpen':'🔪',
+'demolish':'💣',
+'preserve':'🏺',
+'sacrifice':'🕊️',
+'attention':'👀',
+'irregular':'〰️',
+'cast doubt on':'🤨',
+'renowned':'🌟',
+'identify':'🆔',
+'negligible':'🐜',
+'dramatic':'🎆',
+'enormous':'🐋',
+'remarkable':'🤩',
+'overwhelming':'😵',
+'compromise':'🤝',
+'break down':'🛑',
+'sample':'🧫',
+'issue':'📌',
+'damage':'🔨',
+'seek':'🔦',
+'cause':'🧨',
+'abandon':'🏚️',
+'accumulate':'🏔️',
+'acquire':'🛒',
+'adequate':'🆗',
+'adverse':'⛈️',
+'allocate':'🍰',
+'alter':'✏️',
+'ambiguous':'🌀',
+'anticipate':'🔮',
+'arise':'🌄',
+'attribute to':'🏷️',
+'comprehensive':'📚',
+'conduct':'🎼',
+'constraint':'⛓️',
+'contradict':'🙃',
+'conventional':'🕰️',
+'deteriorate':'🥀',
+'diminish':'🌘',
+'distinguish':'👓',
+'enhance':'🔆',
+'exceed':'🚀',
+'exploit':'⛏️',
+'facilitate':'🛗',
+'feasible':'🛠️',
+'fluctuate':'🎢',
+'hinder':'🚧',
+'imply':'😉',
+'inevitable':'⌛',
+'mitigate':'🩹',
+'notion':'💭',
+'obsolete':'🦕',
+'persist':'🔂',
+'predominant':'🦁',
+'prevail':'🏆',
+'profound':'🕳️',
+'retain':'🗄️',
+'scarce':'🏜️',
+'substantial':'🧱',
+'sustain':'🔋',
+'thrive':'🌳',
+'undermine':'🐛',
+'yet':'⏱️'};
 const wait={};let seen=0;
 function words(){
   const wrap=el("div");
@@ -208,8 +502,27 @@ function words(){
     const mean=el("div","","mean"),row=el("div",null,"row");
     const msg=el("div",null,"mut");
     const answer=ok=>{seen++;if(ok)delete wait[w];else wait[w]=seen+8+(Math.random()*8|0);record({type:"w",word:w,ok});next()};
-    row.append(btn("🔊 Söyle",()=>speak(w,0.9,msg)),btn("Anlamı göster",()=>{mean.textContent=m;row.replaceChildren(btn("Bilemedim",()=>answer(false)),btn("Bildim",()=>answer(true),"pri"))},"pri"));
-    c.append(el("div",`Tekrar bekleyen: ${due.length} · Yeni: ${fresh.length}`,"mut"),el("div",w,"word"),mean,row,msg);
+    const info=el("div",`Tekrar bekleyen: ${due.length} · Yeni: ${fresh.length}`,"mut");
+    const icon=el("div",ICON[w]||"📘","ico");
+    const say=btn("🔊 Söyle",()=>speak(w,0.9,msg));
+    /* bir kez bilinen kelime tersten sorulur: Türkçesinden İngilizcesini yazarak hatırla */
+    if(((state.words||{})[w]||{}).box>=1){
+      const inp=el("input");inp.placeholder="İngilizcesini yaz";
+      [["autocapitalize","none"],["autocorrect","off"],["autocomplete","off"],["spellcheck","false"]].forEach(([k,v])=>inp.setAttribute(k,v));
+      const hint=el("div",w[0]+w.slice(1).replace(/[^ ]/g," _"),"mut");hint.style.textAlign="center";
+      const check=empty=>{
+        const ok=!empty&&inp.value.trim().toLowerCase().replace(/\s+/g," ")===w.toLowerCase();
+        inp.disabled=true;hint.textContent="";
+        mean.textContent=(ok?"✅ ":"❌ ")+w;
+        row.replaceChildren(say,btn("Sonraki",()=>answer(ok),"pri"));speak(w,0.9,msg);
+      };
+      inp.onkeydown=e=>{if(e.key==="Enter"&&inp.value.trim()&&!inp.disabled)check()};
+      row.append(btn("Bilmiyorum",()=>check(true)),btn("Kontrol et",()=>{if(inp.value.trim())check()},"pri"));
+      c.append(info,icon,el("div",m,"word"),hint,inp,mean,row,msg);
+    }else{
+      row.append(say,btn("Anlamı göster",()=>{mean.textContent=m;row.replaceChildren(say,btn("Bilemedim",()=>answer(false)),btn("Bildim",()=>answer(true),"pri"))},"pri"));
+      c.append(info,icon,el("div",w,"word"),el("div","Anlamını içinden söyle, sonra bak.","mut"),mean,row,msg);
+    }
     wrap.append(c);
   }
   next();return wrap;
@@ -532,20 +845,17 @@ function card(a){
 function types(){
   const names=[...new Set(TYPES.map(a=>a.cat))];
   return picker(names.map(t=>({t})),(p,body)=>{
-    let last="";
-    TYPES.filter(a=>a.cat===p.t).forEach(a=>{
-      if(a.text&&a.text!==last){last=a.text;body.append(el("div",a.text,"card"))}
-      body.append(question(a.q));
-    });
-  });
+    body.append(quiz(TYPES.filter(a=>a.cat===p.t),a=>a.q));
+  },p=>TYPES.filter(a=>a.cat===p.t).every(a=>solved(a.q)));
 }
 
 /* süreli mini deneme */
 const EXAM_N=20,EXAM_MS=25*60000;
 let exam=null;
 function examPool(){return [...TYPES,...GRAM.map(q=>({q})),...READ.flatMap(p=>p.q.map(q=>({q,text:p.x})))]}
+function examLeft(){const all=examPool(),left=all.filter(a=>!solved(a.q));return left.length?left:all}
 function startExam(){
-  exam={end:Date.now()+EXAM_MS,done:false,items:shuffle(examPool()).slice(0,EXAM_N).map(a=>{const [text,right,...rest]=a.q;rest.pop();return {a,pick:null,opts:order([right,...rest])}})};
+  exam={end:Date.now()+EXAM_MS,done:false,items:shuffle(examLeft()).slice(0,EXAM_N).map(a=>{const [text,right,...rest]=a.q;rest.pop();return {a,pick:null,opts:order([right,...rest])}})};
 }
 function finishExam(){
   if(!exam||exam.done)return;
