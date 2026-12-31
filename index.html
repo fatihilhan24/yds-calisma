@@ -205,7 +205,24 @@ function listening(){return picker(LISTEN,(p,body)=>{
   c.append(el("div","Önce metne bakmadan iki kez dinle, soruları çöz, sonra metni açıp sesli tekrar et.","mut"),row,msg,script);
   body.append(c,quiz(p.q));
 },allSolved)}
-function grammar(){return quiz(shuffle(GRAM))}
+/* bağlaçlar: türüne göre 10'ar soruluk testler */
+const GROUPS=[
+["Zıtlık","although|despite|in spite of|even though|though|whereas|while|however|nevertheless|nonetheless|on the other hand|on the contrary|contrary to|regardless of|even if|instead|instead of"],
+["Sebep–sonuç","because|since|as|owing to|due to|because of|now that|therefore|consequently|thus|hence|as a result|on the grounds|grounds|so"],
+["Koşul–amaç","if|unless|in case|in case of|provided that|as long as|on condition that|otherwise|so that|in order to|so as not to|so as to|lest"],
+["Ekleme–örnek","moreover|furthermore|besides|in addition|in addition to|also|for example|for instance|similarly|likewise|according to|in other words"]];
+function connectorTests(){
+  const names=[...GROUPS.map(g=>g[0]),"İkili yapılar ve zaman"],bag=names.map(()=>[]);
+  GRAM.forEach(q=>{const a=q[1].toLowerCase(),i=GROUPS.findIndex(g=>g[1].split("|").includes(a));bag[i<0?names.length-1:i].push(q)});
+  return bag.flatMap((qs,i)=>{const n=Math.ceil(qs.length/10),size=n?Math.ceil(qs.length/n):0;
+    return [...Array(n)].map((_,k)=>({t:`${names[i]} · Test ${k+1}`,q:qs.slice(k*size,(k+1)*size)}))});
+}
+function grammar(){return picker(connectorTests(),(p,body)=>{
+  const score=el("div",null,"card");
+  const paint=()=>{const w=state.wrong||{},ok=p.q.filter(solved).length,no=p.q.filter(q=>w[q[0]]===true).length;
+    score.textContent=`${p.q.length} soruluk test · doğru ${ok} · yanlış ${no} · kalan ${p.q.length-ok-no}`};
+  const list=quiz(p.q);list.addEventListener("click",paint);paint();body.append(score,list);
+},allSolved)}
 const ICON={'satisfactory':'👌',
 'reluctant':'🙅',
 'largely':'🗺️',
