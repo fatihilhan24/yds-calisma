@@ -29,6 +29,16 @@ button:disabled{cursor:default}
 .ex{text-align:center;font-style:italic}
 .bar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:1.1rem}
 .page{display:block;width:100%;min-height:200px;background:#fff;border-radius:8px;margin:16px 0 6px}
+body.inexam h1,body.inexam #today,body.inexam #sync,body.inexam nav,body.inexam #gh{display:none}
+.bar{align-items:center;gap:8px}
+.map{scroll-margin-top:70px}
+.sheet{min-height:60vh;touch-action:pan-y pinch-zoom}
+.pager{position:sticky;bottom:0;z-index:5;display:flex;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;margin-top:10px}
+.pager button{flex:1;min-height:46px}
+.map{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+.map[hidden]{display:none}
+.map>button{width:44px;height:40px;padding:0}
+.map>button[aria-pressed="true"]{background:var(--acc);color:#fff}
 .omr{display:flex;align-items:center;gap:8px;margin:8px 0}
 .omr span{width:2.4em;text-align:right;color:var(--mut)}
 .omr button{width:46px;height:46px;border-radius:50%;padding:0}
@@ -1140,22 +1150,60 @@ function repoFile(path){
   }
   return pageCache.get(path);
 }
-async function questions(id,box,rows,note){
-  try{
-    const pages=await repoFile("sinav/"+id+"/pages.json"),images=[];
-    box.replaceChildren();
-    pages.forEach(p=>{
-      const img=el("img",null,"page");img.alt="Sınav sayfası";
-      const again=btn("Sayfa yüklenemedi, tekrar dene",()=>load());again.hidden=true;
-      const load=()=>{again.hidden=true;return repoFile("sinav/"+id+"/"+p.f).then(u=>{img.src=u}).catch(()=>{again.hidden=false})};
-      box.append(img,again,...p.q.map(n=>rows[n-1]));images.push(load);
-    });
-    note.textContent="Sorular yükleniyor…";
-    for(let i=0;i<images.length;i+=3){if(!box.isConnected)return;await Promise.all(images.slice(i,i+3).map(f=>f()))}
-    note.textContent="Sorular hazır. Yazıyı büyütmek için iki parmakla yakınlaştır.";
-  }catch(e){
-    note.textContent="Sorular getirilemedi"+(e===401?" (anahtar geçersiz)":"")+". Soruları PDF'ten okuyup burada işaretleyebilirsin.";
+/* sayfa sayfa sınav: kaydır ya da düğmeyle çevir */
+const GROUPS_AT=[17,22,43,47,51,55,59];
+const groupStart=n=>{if(n>=17&&n<=26)return n<22?17:22;if(n>=43&&n<=62)return 43+4*Math.floor((n-43)/4);return 0};
+function book(id,rows,note,done){
+  const root=el("div"),head=el("div",null,"mut"),view=el("div",null,"sheet"),nav=el("div",null,"pager"),map=el("div",null,"map");
+  let pages=[{q:[...Array(80)].map((_,i)=>i+1)}],at=0,online=false;
+  map.hidden=true;
+  const pageImg=pg=>{
+    const img=el("img",null,"page");img.alt="Sınav sayfası";
+    const again=btn("Sayfa yüklenemedi, tekrar dene",()=>load());again.hidden=true;
+    const load=()=>{again.hidden=true;repoFile("sinav/"+id+"/"+pg.f).then(u=>{img.src=u}).catch(()=>{again.hidden=false})};
+    load();const box=el("div");box.append(img,again);return box;
+  };
+  const go=i=>{
+    at=Math.max(0,Math.min(pages.length-1,i));
+    if(optik){optik.page=at;keepOptik()}
+    const pg=pages[at];view.replaceChildren();map.hidden=true;
+    if(online){
+      const first=pg.q[0],g=first&&groupStart(first);
+      if(g&&g<first){
+        const src=pages.find(x=>x.q.includes(g));
+        if(src&&src!==pg){const holder=el("div"),b=btn("📄 Bu soruların metnini göster",()=>{holder.children.length?holder.replaceChildren():holder.append(pageImg(src))});view.append(b,holder)}
+      }
+      view.append(pageImg(pg));
+      const nx=pages[at+1];if(nx)repoFile("sinav/"+id+"/"+nx.f).catch(()=>{});
+    }
+    view.append(...pg.q.map(n=>rows[n-1]));
+    if(at===pages.length-1)view.append(done());
+    label.textContent=pg.q.length?`Soru ${pg.q[0]}${pg.q.length>1?"-"+pg.q[pg.q.length-1]:""}`:`Sayfa ${at+1}`;
+    prev.disabled=at===0;next.disabled=at===pages.length-1;
+    if(root.isConnected&&root.getBoundingClientRect().top<0)root.scrollIntoView();
+  };
+  const prev=btn("◀",()=>go(at-1)),next=btn("▶",()=>go(at+1),"pri"),label=btn("",()=>{
+    if(!map.hidden){map.hidden=true;return}
+    map.replaceChildren(...[...Array(80)].map((_,i)=>{const b=btn(String(i+1),()=>go(Math.max(0,pages.findIndex(x=>x.q.includes(i+1)))));b.setAttribute("aria-pressed",!!optik&&optik.ans[i]!=="-");return b}),done());
+    map.hidden=false;map.scrollIntoView();
+  });
+  nav.append(prev,label,next);
+  let x0=null,y0=0;
+  view.addEventListener("touchstart",e=>{x0=e.touches.length===1?e.touches[0].clientX:null;if(x0!==null)y0=e.touches[0].clientY},{passive:true});
+  view.addEventListener("touchend",e=>{
+    if(x0===null||(window.visualViewport&&visualViewport.scale>1.05))return;
+    const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;
+    if(Math.abs(dx)>60&&Math.abs(dx)>1.5*Math.abs(dy))go(at+(dx<0?1:-1));
+  },{passive:true});
+  root.append(head,map,view,nav);
+  const use=list=>{pages=list;go(optik&&optik.page||0)};
+  if(!token){head.textContent=note;use([...Array(8)].map((_,k)=>({q:[...Array(10)].map((_,i)=>10*k+i+1)})))}
+  else{
+    head.textContent="Sorular getiriliyor…";
+    repoFile("sinav/"+id+"/pages.json").then(list=>{online=true;head.textContent="Sayfayı sağa sola kaydır. Yazı küçükse iki parmakla yakınlaştır.";use(list.filter((x,i)=>i>0||x.q.length))})
+      .catch(e=>{head.textContent="Sorular getirilemedi"+(e===401?" (anahtar geçersiz)":"")+". Soruları PDF'ten okuyup burada işaretleyebilirsin.";use([...Array(8)].map((_,k)=>({q:[...Array(10)].map((_,i)=>10*k+i+1)})))});
   }
+  return root;
 }
 function paper(){
   const w=el("div");
@@ -1176,7 +1224,7 @@ function paper(){
       h.forEach(([name,r])=>p.append(btn(`${r.d} · ${(EXAMS.find(e=>e[0]===r.id)||[0,r.id])[1]} · ${r.score} puan`,()=>{shown=name;show("Sınav")},"opt")));w.append(p)}
     return w;
   }
-  const bar=el("div",null,"bar"),clock=el("strong"),count=el("span",null,"mut");bar.append(clock,count);
+  const bar=el("div",null,"bar"),clock=el("strong"),count=el("span",null,"mut");bar.append(btn("☰ Menü",()=>show("Bugün")),clock,count);
   const paintCount=()=>{count.textContent=`${optik.ans.filter(a=>a!=="-").length}/80 işaretli`};
   const paintClock=()=>{clock.textContent="⏱ "+clockText(optik.start+OMS-Date.now())};
   paintCount();paintClock();
@@ -1187,18 +1235,15 @@ function paper(){
     const bs=[..."ABCDE"].map(l=>{const b=btn(l,()=>{optik.ans[i]=optik.ans[i]===l?"-":l;keepOptik();bs.forEach(x=>x.setAttribute("aria-pressed",x.textContent===optik.ans[i]));paintCount()});b.setAttribute("aria-pressed",optik.ans[i]===l);return b});
     row.append(...bs);return row;
   });
-  const note=el("p",token?"Sorular getiriliyor…":"Sorular için Takip sekmesinden GitHub bağlantısını kur. O zamana kadar PDF'ten okuyabilirsin.","mut"),box=el("div");
-  box.append(...rows);
-  w.append(bar,el("p",title[1],"mut"),note,box);
-  if(token)setTimeout(()=>questions(optik&&optik.id||title[0],box,rows,note),0);
-  const end=el("div",null,"row");
-  end.append(sure("⏹ Sınavı bitir ve puanla","Emin misin? Bir daha dokun",()=>{finishOptik();show("Sınav")},"pri"),sure("Vazgeç (kaydetme)","Emin misin? Silinecek",()=>{optik=null;keepOptik();show("Sınav")}));
-  w.append(end);return w;
+  const done=()=>{const end=el("div",null,"row");end.style.width="100%";
+    end.append(sure("⏹ Sınavı bitir ve puanla","Emin misin? Bir daha dokun",()=>{finishOptik();show("Sınav")},"pri"),sure("Vazgeç (kaydetme)","Emin misin? Silinecek",()=>{optik=null;keepOptik();show("Sınav")}));return end};
+  w.append(bar,el("p",title[1],"mut"),book(optik.id,rows,"Sorular için Takip sekmesinden GitHub bağlantısını kur. O zamana kadar PDF'ten okuyabilirsin.",done));
+  return w;
 }
 const TABS=[["Bugün",today],["Sınav",paper],["Yanlışlarım",mistakes],["Takip",track],["Kelime",words],["Okuma",reading],["Dinleme",listening],["Bağlaç",grammar],["YDS soru",types],["Deneme",mock],["Konu",lessons],["Kaynaklar",sources]];
 function show(name){
   stop();[...$("nav").children].forEach(x=>x.setAttribute("aria-selected",x.textContent===name));
-  $("view").replaceChildren(TABS.find(t=>t[0]===name)[1]());window.scrollTo(0,0);
+  $("view").replaceChildren(TABS.find(t=>t[0]===name)[1]());document.body.classList.toggle("inexam",name==="Sınav"&&!!optik);window.scrollTo(0,0);
 }
 TABS.forEach(([name])=>$("nav").append(btn(name,()=>show(name))));
 show("Bugün");header();
