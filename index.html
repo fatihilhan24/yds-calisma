@@ -27,6 +27,11 @@ button:disabled{cursor:default}
 .opt.no{border:2px solid var(--no);color:var(--no)}
 .word{font-size:2rem;text-align:center;margin:20px 0 4px}
 .ex{text-align:center;font-style:italic}
+.bar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:1.1rem}
+.omr{display:flex;align-items:center;gap:8px;margin:8px 0}
+.omr span{width:2.4em;text-align:right;color:var(--mut)}
+.omr button{width:46px;height:46px;border-radius:50%;padding:0}
+.omr button[aria-pressed="true"]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .hook{font-style:normal;text-align:left;border:2px dashed var(--acc);border-radius:10px;padding:10px;margin:10px 0}
 .ico{font-size:3.5rem;text-align:center;line-height:1.2;margin-top:12px}
 .mean{text-align:center;font-size:1.2rem;min-height:1.6em;color:var(--acc)}
@@ -647,7 +652,7 @@ function syncText(t){$("gh").textContent=t}
 const gh=(opt={})=>fetch(API,{cache:"no-store",...opt,headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json"}});
 function merge(a,b){
   const [old,neu]=(a.ts||0)<=(b.ts||0)?[a,b]:[b,a],out={ts:neu.ts||0};
-  for(const f of ["days","words","wrong","cat"])out[f]={...(old[f]||{}),...(neu[f]||{})};
+  for(const f of ["days","words","wrong","cat","mocks"])out[f]={...(old[f]||{}),...(neu[f]||{})};
   return out;
 }
 async function pull(){
@@ -1090,7 +1095,75 @@ function today(){
   w.append(list,el("p","Yorgunsan sadece kelime yap: seri bozulmasın.","mut"));
   return w;
 }
-const TABS=[["Bugün",today],["Yanlışlarım",mistakes],["Takip",track],["Kelime",words],["Okuma",reading],["Dinleme",listening],["Bağlaç",grammar],["YDS soru",types],["Deneme",mock],["Konu",lessons],["Kaynaklar",sources]];
+/* optik form: sorular PDF'ten okunur, burada yalnızca işaretlenir */
+const EXAMS=[["2017_Ilkbahar", "2017 İlkbahar · Deneme 1", "Deneme1_2017_ilkbahar.pdf", "Q0REQkRDRERDQkVCQ0NFRUFDQ0JFQkVEQUFBQ0NCQkRDQUVCQ0VBQ0NDRUNFRURBREJDQkRDQUJDREJFQ0RBRENDRUFEQUNEQURDQkREQ0E="], ["2018_1_Ilkbahar_Nisan", "2018 Nisan", "Gercek/2018_1_Ilkbahar_Nisan.pdf", "Q0NCREJFQ0RDQ0NCQ0RFRUVDRENBQkVDQkFEREFCQkNCREFCQkREREFBQURFREJBQUNBREVCREREQkJDQ0RBREVEQkRDREVFQkREQ0RBREI="], ["2018_2_Sonbahar_Eylul", "2018 Eylül", "Gercek/2018_2_Sonbahar_Eylul.pdf", "RERBQkRCQ0VFQkRDRUJDQ0VBREVCQkRBQkVCRENBRENEQ0NERENDRURDRERBRERBREFEQkVCQkVCRENCREVBQ0RERUNCRUFBQkJDRUFDQ0Q="], ["2018_3_Aralik", "2018 Aralık", "Gercek/2018_3_Aralik.pdf", "QkFFQUVBQkJEQkNDREJCRUFCRENEQ0FDQ0JBQUFDREJEREVDRUVCREJDREJBRUJERENFQ0VBRURDQkJDRUFEQkJERUJERUVEQ0FCQ0NCRUQ="], ["2019_1_Mart", "2019 Mart", "Gercek/2019_1_Mart.pdf", "Q0REREVCRERBRENDREVDQkNFQkVEQkRBQ0VDQUJDRERBRUNDQURBQ0RCQ0RDRUNEQUVBQ0FCQ0REQkRDQUVBQkNDQkFEQkNEQkFEQkRDQUU="], ["2019_2_Eylul", "2019 Eylül", "Gercek/2019_2_Eylul.pdf", "QkRFQkRCQkRDQ0RCQ0NBQkVFQ0JERENEQkVDQURFQ0NDREJEQkNEQkNERUVCQkRCQkFDRUJERENBQkFDRURBQ0FEQUNDRERDQ0JCQkJBREQ="], ["2019_3_Aralik", "2019 Aralık", "Gercek/2019_3_Aralik.pdf", "QUNBQkNEQkVDREJCQ0JDQkRFQUVEQkRFQUNCQ0REQ0REQ0NEREJERENFREFDQ0RCQkFFQUNBQUNERUREQ0FCQkJCQkVCRUJDQURDQ0FBQ0Q="], ["2020_1_Eylul", "2020 Eylül", "Gercek/2020_1_Eylul.pdf", "QUJCQURFQ0JDQURBRUNFQkRCREFDQkJFQkRFRUVBQkFDQkNBQUFCQ0FBQUNCRENBQUNBQ0JDQkNCQ0RCQ0RCRUJBQkFFQUJBQUFCRUJEQ0M="], ["2021_1_Nisan", "2021 Nisan", "Gercek/2021_1_Nisan.pdf", "Q0VDQUVFQkVBRURCQUNFQkNCRUFERUNFQUNDREFEQkJEQkRERERDRENCQkRFQUNCQUFBQkNFQ0NBQ0JFQUFCRERCQkJDRERBREVDRENEQkI="], ["2021_2_Ekim", "2021 Ekim", "Gercek/2021_2_Ekim.pdf", "QkRBQkNFQ0NFQkNDQ0FERUVDQ0VEQkNBREVBQ0FBREJFQ0RCQkRERUFBQkFBQ0RBREVCQURDQUFBQUNCQkRDQkNCREFEQkRCQUFEQ0NEREI="], ["2013_Sonbahar", "2013 Sonbahar", "Deneme2_2013_sonbahar.pdf", "Q0JERUNFQURFQkNFQUREQUVCQ0JBQkFDQkREQ0VFQkJFRURBREVEQ0FCRUNBQkNCQkREQ0FDREJCQUVFREFFQkNBREJCQURDQkJCRENFRUE="]];
+const SECTIONS=[["Kelime",1,6],["Dil bilgisi",7,16],["Cloze",17,26],["Cümle tamamlama",27,36],["Çeviri",37,42],["Okuma",43,62],["Diyalog",63,67],["Yakın anlam",68,71],["Paragraf tamamlama",72,75],["Anlamı bozan",76,80]];
+const OMS=180*60000;
+let optik=null,shown=null;
+try{optik=JSON.parse(localStorage.getItem("yds_optik"))}catch(_){}
+const keepOptik=()=>{try{optik?localStorage.setItem("yds_optik",JSON.stringify(optik)):localStorage.removeItem("yds_optik")}catch(_){}};
+const keyOf=id=>atob(EXAMS.find(e=>e[0]===id)[3]);
+const clockText=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),two=n=>String(n).padStart(2,"0");return Math.floor(t/3600)+":"+two(Math.floor(t/60)%60)+":"+two(t%60)};
+function finishOptik(){
+  if(!optik)return;
+  const key=keyOf(optik.id),ans=optik.ans;
+  const ok=ans.filter((a,i)=>a===key[i]).length,empty=ans.filter(a=>a==="-").length;
+  const mins=Math.min(180,Math.max(1,Math.round((Date.now()-optik.start)/60000))),k=day();
+  const r={id:optik.id,d:k,ok,no:80-ok-empty,empty,score:ok*1.25,mins,ans:ans.join("")};
+  state.mocks=state.mocks||{};const name=k+" "+optik.id+" "+optik.start;state.mocks[name]=r;
+  const d=(state.days||{})[k]||{};
+  optik=null;keepOptik();shown=name;
+  record({type:"t",d:k,m:(d.m||0)+mins,eq:(d.eq||0)+80-empty,ec:(d.ec||0)+ok});
+}
+/* iki dokunuşla onay: yanlışlıkla bitirmeyi önler */
+function sure(label,again,fn,cls){let armed=false;const b=btn(label,()=>{if(armed)return fn();armed=true;b.textContent=again;setTimeout(()=>{armed=false;b.textContent=label},4000)},cls);return b}
+function result(name){
+  const r=state.mocks[name],key=keyOf(r.id),w=el("div"),c=el("div",null,"card");
+  c.append(el("div",`${r.score} puan`,"word"),el("div",`Doğru ${r.ok} · Yanlış ${r.no} · Boş ${r.empty} · ${r.mins} dakika`,"mean"),
+    el("div",r.score>=80?"Hedefi (80) geçtin! 🎉":`80 için ${64-r.ok} doğru daha gerekiyor.`,"mut"));
+  const t=el("div",null,"card");t.append(el("strong","Bölümlere göre"));
+  SECTIONS.forEach(([n,a,b])=>{let ok=0;for(let i=a-1;i<b;i++)if(r.ans[i]===key[i])ok++;t.append(el("p",`${n} (${a}-${b}): ${ok}/${b-a+1}`))});
+  const y=el("div",null,"card");y.append(el("strong","Yanlış ve boşlar"));
+  [...r.ans].forEach((a,i)=>{if(a!==key[i])y.append(el("p",`${i+1}. senin: ${a==="-"?"boş":a} → doğru: ${key[i]}`))});
+  w.append(c,t,y,btn("← Sınav listesine dön",()=>{shown=null;show("Sınav")}));
+  return w;
+}
+function paper(){
+  const w=el("div");
+  if(optik&&Date.now()-optik.start>=OMS)finishOptik();
+  if(shown&&(state.mocks||{})[shown])return result(shown);
+  if(!optik){
+    const c=el("div",null,"card"),sel=el("select");
+    const done=new Set(Object.values(state.mocks||{}).map(r=>r.id));
+    EXAMS.forEach(([id,t])=>{const o=el("option",(done.has(id)?"✓ ":"")+t);o.value=id;sel.append(o)});
+    const first=EXAMS.find(e=>!done.has(e[0]));if(first)sel.value=first[0];
+    const file=el("p",null,"mut"),paint=()=>{file.textContent="Soru kitapçığı: Denemeler/"+EXAMS.find(e=>e[0]===sel.value)[2]};sel.onchange=paint;paint();
+    c.append(el("strong","Gerçek sınav: 80 soru, 180 dakika"),sel,file,
+      el("p","Soruları PDF'ten oku, cevapları burada işaretle. Süre başlayınca durmaz. Çalışma sayacını ayrıca açma; süre kendiliğinden kaydedilir.","mut"),
+      sure("▶ Sınavı başlat","Emin misin? Süre başlayacak",()=>{optik={id:sel.value,start:Date.now(),ans:Array(80).fill("-")};keepOptik();show("Sınav")},"pri"));
+    w.append(c);
+    const h=Object.entries(state.mocks||{}).sort((a,b)=>a[0]<b[0]?1:-1);
+    if(h.length){const p=el("div",null,"card");p.append(el("strong","Sonuçlarım"));
+      h.forEach(([name,r])=>p.append(btn(`${r.d} · ${(EXAMS.find(e=>e[0]===r.id)||[0,r.id])[1]} · ${r.score} puan`,()=>{shown=name;show("Sınav")},"opt")));w.append(p)}
+    return w;
+  }
+  const bar=el("div",null,"bar"),clock=el("strong"),count=el("span",null,"mut");bar.append(clock,count);
+  const paintCount=()=>{count.textContent=`${optik.ans.filter(a=>a!=="-").length}/80 işaretli`};
+  const paintClock=()=>{clock.textContent="⏱ "+clockText(optik.start+OMS-Date.now())};
+  paintCount();paintClock();
+  const tick=setInterval(()=>{if(!optik||!w.isConnected){clearInterval(tick);return}if(Date.now()-optik.start>=OMS){clearInterval(tick);show("Sınav")}else paintClock()},1000);
+  const title=EXAMS.find(e=>e[0]===optik.id);
+  w.append(bar,el("p",title[1]+" · Denemeler/"+title[2],"mut"));
+  for(let i=0;i<80;i++){
+    const row=el("div",null,"omr");row.append(el("span",i+1+"."));
+    const bs=[..."ABCDE"].map(l=>{const b=btn(l,()=>{optik.ans[i]=optik.ans[i]===l?"-":l;keepOptik();bs.forEach(x=>x.setAttribute("aria-pressed",x.textContent===optik.ans[i]));paintCount()});b.setAttribute("aria-pressed",optik.ans[i]===l);return b});
+    row.append(...bs);w.append(row);
+  }
+  const end=el("div",null,"row");
+  end.append(sure("⏹ Sınavı bitir ve puanla","Emin misin? Bir daha dokun",()=>{finishOptik();show("Sınav")},"pri"),sure("Vazgeç (kaydetme)","Emin misin? Silinecek",()=>{optik=null;keepOptik();show("Sınav")}));
+  w.append(end);return w;
+}
+const TABS=[["Bugün",today],["Sınav",paper],["Yanlışlarım",mistakes],["Takip",track],["Kelime",words],["Okuma",reading],["Dinleme",listening],["Bağlaç",grammar],["YDS soru",types],["Deneme",mock],["Konu",lessons],["Kaynaklar",sources]];
 function show(name){
   stop();[...$("nav").children].forEach(x=>x.setAttribute("aria-selected",x.textContent===name));
   $("view").replaceChildren(TABS.find(t=>t[0]===name)[1]());window.scrollTo(0,0);
