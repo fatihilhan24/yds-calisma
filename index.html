@@ -28,6 +28,7 @@ button:disabled{cursor:default}
 .word{font-size:2rem;text-align:center;margin:20px 0 4px}
 .ex{text-align:center;font-style:italic}
 .bar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:1.1rem}
+.page{display:block;width:100%;min-height:200px;background:#fff;border-radius:8px;margin:16px 0 6px}
 .omr{display:flex;align-items:center;gap:8px;margin:8px 0}
 .omr span{width:2.4em;text-align:right;color:var(--mut)}
 .omr button{width:46px;height:46px;border-radius:50%;padding:0}
@@ -1128,6 +1129,34 @@ function result(name){
   w.append(c,t,y,btn("← Sınav listesine dön",()=>{shown=null;show("Sınav")}));
   return w;
 }
+/* sınav sayfaları yalnızca gizli depodan, telefondaki anahtarla okunur */
+const pageCache=new Map();
+function repoFile(path){
+  if(!pageCache.has(path)){
+    const job=fetch("https://api.github.com/repos/"+REPO+"/contents/"+path,{headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github.raw+json"}})
+      .then(r=>{if(!r.ok)throw r.status;return path.endsWith(".json")?r.json():r.blob().then(b=>URL.createObjectURL(b))});
+    job.catch(()=>pageCache.delete(path));
+    pageCache.set(path,job);
+  }
+  return pageCache.get(path);
+}
+async function questions(id,box,rows,note){
+  try{
+    const pages=await repoFile("sinav/"+id+"/pages.json"),images=[];
+    box.replaceChildren();
+    pages.forEach(p=>{
+      const img=el("img",null,"page");img.alt="Sınav sayfası";
+      const again=btn("Sayfa yüklenemedi, tekrar dene",()=>load());again.hidden=true;
+      const load=()=>{again.hidden=true;return repoFile("sinav/"+id+"/"+p.f).then(u=>{img.src=u}).catch(()=>{again.hidden=false})};
+      box.append(img,again,...p.q.map(n=>rows[n-1]));images.push(load);
+    });
+    note.textContent="Sorular yükleniyor…";
+    for(let i=0;i<images.length;i+=3){if(!box.isConnected)return;await Promise.all(images.slice(i,i+3).map(f=>f()))}
+    note.textContent="Sorular hazır. Yazıyı büyütmek için iki parmakla yakınlaştır.";
+  }catch(e){
+    note.textContent="Sorular getirilemedi"+(e===401?" (anahtar geçersiz)":"")+". Soruları PDF'ten okuyup burada işaretleyebilirsin.";
+  }
+}
 function paper(){
   const w=el("div");
   if(optik&&Date.now()-optik.start>=OMS)finishOptik();
@@ -1137,9 +1166,9 @@ function paper(){
     const done=new Set(Object.values(state.mocks||{}).map(r=>r.id));
     EXAMS.forEach(([id,t])=>{const o=el("option",(done.has(id)?"✓ ":"")+t);o.value=id;sel.append(o)});
     const first=EXAMS.find(e=>!done.has(e[0]));if(first)sel.value=first[0];
-    const file=el("p",null,"mut"),paint=()=>{file.textContent="Soru kitapçığı: Denemeler/"+EXAMS.find(e=>e[0]===sel.value)[2]};sel.onchange=paint;paint();
+    const file=el("p",null,"mut"),paint=()=>{file.textContent=token?"Sorular bu ekranda görünecek; PDF açmana gerek yok.":"Sorular için Takip sekmesinden GitHub bağlantısını kur. Yoksa: Denemeler/"+EXAMS.find(e=>e[0]===sel.value)[2]};sel.onchange=paint;paint();
     c.append(el("strong","Gerçek sınav: 80 soru, 180 dakika"),sel,file,
-      el("p","Soruları PDF'ten oku, cevapları burada işaretle. Süre başlayınca durmaz. Çalışma sayacını ayrıca açma; süre kendiliğinden kaydedilir.","mut"),
+      el("p","Soruyu oku, altındaki harfi işaretle. Süre başlayınca durmaz. Çalışma sayacını ayrıca açma; süre kendiliğinden kaydedilir.","mut"),
       sure("▶ Sınavı başlat","Emin misin? Süre başlayacak",()=>{optik={id:sel.value,start:Date.now(),ans:Array(80).fill("-")};keepOptik();show("Sınav")},"pri"));
     w.append(c);
     const h=Object.entries(state.mocks||{}).sort((a,b)=>a[0]<b[0]?1:-1);
@@ -1153,12 +1182,15 @@ function paper(){
   paintCount();paintClock();
   const tick=setInterval(()=>{if(!optik||!w.isConnected){clearInterval(tick);return}if(Date.now()-optik.start>=OMS){clearInterval(tick);show("Sınav")}else paintClock()},1000);
   const title=EXAMS.find(e=>e[0]===optik.id);
-  w.append(bar,el("p",title[1]+" · Denemeler/"+title[2],"mut"));
-  for(let i=0;i<80;i++){
+  const rows=[...Array(80)].map((_,i)=>{
     const row=el("div",null,"omr");row.append(el("span",i+1+"."));
     const bs=[..."ABCDE"].map(l=>{const b=btn(l,()=>{optik.ans[i]=optik.ans[i]===l?"-":l;keepOptik();bs.forEach(x=>x.setAttribute("aria-pressed",x.textContent===optik.ans[i]));paintCount()});b.setAttribute("aria-pressed",optik.ans[i]===l);return b});
-    row.append(...bs);w.append(row);
-  }
+    row.append(...bs);return row;
+  });
+  const note=el("p",token?"Sorular getiriliyor…":"Sorular için Takip sekmesinden GitHub bağlantısını kur. O zamana kadar PDF'ten okuyabilirsin.","mut"),box=el("div");
+  box.append(...rows);
+  w.append(bar,el("p",title[1],"mut"),note,box);
+  if(token)setTimeout(()=>questions(optik&&optik.id||title[0],box,rows,note),0);
   const end=el("div",null,"row");
   end.append(sure("⏹ Sınavı bitir ve puanla","Emin misin? Bir daha dokun",()=>{finishOptik();show("Sınav")},"pri"),sure("Vazgeç (kaydetme)","Emin misin? Silinecek",()=>{optik=null;keepOptik();show("Sınav")}));
   w.append(end);return w;
